@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext"
-import { ArrowRight, Plus, RefreshCw, ScanBarcode, Search, X } from "lucide-react"
+import { ArrowRight, Plus, RefreshCw, ScanBarcode, Search, Trash2, X } from "lucide-react"
 import { DataTable } from "@/components/data-table"
 import { getWorkOrderColumns, type WorkOrderMaster } from "@/components/columns/work-order-columns"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { getPartyCustomers } from "@/lib/party-api"
-import { getItemsFgVarietyByParty } from "@/lib/item-api"
+import { createParty, getPartyCustomers } from "@/lib/party-api"
+import { getItems, getItemsFgVarietyByParty, type Item } from "@/lib/item-api"
+import { listVariationsForItem, type Variation } from "@/lib/variation-api"
+import { isRmItemGroup } from "@/lib/rm-item-groups"
+import { bomLineOnHandTextClass, parseBomLayerRequiredKg } from "@/lib/stock-level-style"
 import { getAllMachines } from "@/lib/machine-api"
 import { getAllOperators } from "@/lib/operator-api"
 import { createJobCard, scanRoll } from "@/lib/job-card-api"
@@ -23,6 +26,104 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { CreatableCombobox, type CreatableOption } from "@/components/ui/creatable-combobox"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+
+/** Inline-created parties from work order forms; must match `PartyTypeEnum.customer` on the API. */
+const NEW_WORK_ORDER_PARTY_TYPE = "customer"
+
+function isRmItemForBom(item: Item): boolean {
+  return isRmItemGroup(item.itemGroup)
+}
+
+function formatVariationOptionLabel(v: Variation): string {
+  if (v.specLabel?.trim()) return v.specLabel.trim()
+  const parts: string[] = []
+  if (v.size != null && v.size !== undefined) parts.push(String(v.size))
+  if (v.micron != null) parts.push(`${v.micron} μ`)
+  if (v.color?.trim()) parts.push(v.color.trim())
+  return parts.length > 0 ? parts.join(" · ") : `Variation #${v.id}`
+}
+
+type BomLineRow = { id: number; rmItemId: string; variationId: string }
+
+const createBomLineRow = (id: number): BomLineRow => ({
+  id,
+  rmItemId: "",
+  variationId: "",
+})
+
+/** Split total kg across `n` layers (2 dp) so row values sum to the planned total. */
+function splitPlannedQtyPerLayerKg(totalKg: number, rowCount: number, rowIndex: number): string {
+  if (rowCount <= 0 || !Number.isFinite(totalKg) || totalKg <= 0) return "—"
+  const totalHundredths = Math.round(totalKg * 100)
+  const base = Math.floor(totalHundredths / rowCount)
+  const rem = totalHundredths % rowCount
+  const hundredthsForRow = base + (rowIndex < rem ? 1 : 0)
+  return (hundredthsForRow / 100).toFixed(2)
+}
+
+/**
+ * For RM film, mass per unit area scales with density (g/cm³) × micron (µm).
+ * Used only to split planned total kg across BOM layers proportionally.
+ */
+function rmFilmLayerWeightFactor(item: Item | undefined, variation: Variation | undefined): number | null {
+  if (!item || !variation) return null
+  if ((item.itemGroup || "").toLowerCase() !== "rm film") return null
+  const rho = item.density
+  const micron = variation.micron
+  if (rho == null || !Number.isFinite(rho) || rho <= 0) return null
+  if (micron == null || !Number.isFinite(micron) || micron <= 0) return null
+  return rho * micron
+}
+
+/** Split `totalKg` across rows in proportion to positive weights; hundredths sum exactly to total. */
+function distributePlannedKgByWeights(totalKg: number, weights: number[]): string[] {
+  const n = weights.length
+  const target = Math.round(totalKg * 100)
+  const sumW = weights.reduce((a, b) => a + b, 0)
+  if (n === 0 || !(sumW > 0)) return weights.map(() => "0.00")
+  const exact = weights.map((w) => (target * w) / sumW)
+  const floorH = exact.map((x) => Math.floor(x))
+  let rem = target - floorH.reduce((a, b) => a + b, 0)
+  const order = exact
+    .map((x, i) => ({ i, frac: x - Math.floor(x) }))
+    .sort((a, b) => b.frac - a.frac)
+  for (let k = 0; k < rem; k++) {
+    floorH[order[k % n].i]++
+  }
+  return floorH.map((h) => (h / 100).toFixed(2))
+}
+
+function computeBomLayerQtyKgStrings(
+  plannedKg: number | null,
+  rows: BomLineRow[],
+  itemsById: Record<string, Item>,
+  variationsByItemId: Record<string, Variation[]>,
+): string[] {
+  const n = rows.length
+  if (plannedKg == null || plannedKg <= 0 || n === 0) {
+    return rows.map(() => "—")
+  }
+  const weights = rows.map((row) => {
+    if (!row.rmItemId.trim() || !row.variationId.trim()) return null
+    const item = itemsById[row.rmItemId]
+    const vars = variationsByItemId[row.rmItemId]
+    const v = vars?.find((x) => String(x.id) === row.variationId)
+    return rmFilmLayerWeightFactor(item, v)
+  })
+  const allLayersWeighted = weights.every((w) => w != null && w > 0)
+  if (allLayersWeighted) {
+    return distributePlannedKgByWeights(plannedKg, weights as number[])
+  }
+  return rows.map((_, index) => splitPlannedQtyPerLayerKg(plannedKg, n, index))
+}
 
 type WorkOrderForm = {
   partyId: string
@@ -63,6 +164,14 @@ export default function WorkOrder() {
     shift: "",
   })
   const [formErrors, setFormErrors] = useState<Partial<Record<keyof WorkOrderForm, string>>>({})
+  const nextBomLineRowId = useRef(2)
+  const [bomLineRows, setBomLineRows] = useState<BomLineRow[]>([createBomLineRow(1)])
+  const [bomRmItemOptions, setBomRmItemOptions] = useState<CreatableOption[]>([])
+  const [bomRmItemsById, setBomRmItemsById] = useState<Record<string, Item>>({})
+  const [bomRmItemsLoading, setBomRmItemsLoading] = useState(false)
+  const [bomVariationsByItemId, setBomVariationsByItemId] = useState<
+    Record<string, Variation[]>
+  >({})
   const [workOrders, setWorkOrders] = useState<WorkOrderMaster[]>([])
   const [woNumberSearch, setWoNumberSearch] = useState("")
   const [inspectionBarcode, setInspectionBarcode] = useState("")
@@ -253,6 +362,77 @@ export default function WorkOrder() {
     }
   }
 
+  const addBomLineRow = () => {
+    const id = nextBomLineRowId.current++
+    setBomLineRows((rows) => [...rows, createBomLineRow(id)])
+  }
+
+  const removeBomLineRow = (rowId: number) => {
+    setBomLineRows((rows) => (rows.length <= 1 ? rows : rows.filter((r) => r.id !== rowId)))
+  }
+
+  const resetBomLines = () => {
+    nextBomLineRowId.current = 2
+    setBomLineRows([createBomLineRow(1)])
+    setBomVariationsByItemId({})
+    setBomRmItemsById({})
+  }
+
+  const loadBomVariationsForItem = (itemIdStr: string) => {
+    const id = itemIdStr.trim()
+    if (!id) return
+    void (async () => {
+      try {
+        const list = await listVariationsForItem(parseInt(id, 10))
+        const active = list.filter((v) => v.isActive)
+        setBomVariationsByItemId((prev) => {
+          if (prev[id] !== undefined) return prev
+          return { ...prev, [id]: active }
+        })
+      } catch {
+        setBomVariationsByItemId((prev) => {
+          if (prev[id] !== undefined) return prev
+          return { ...prev, [id]: [] }
+        })
+      }
+    })()
+  }
+
+  const updateBomLineRow = (rowId: number, patch: Partial<Pick<BomLineRow, "rmItemId" | "variationId">>) => {
+    setBomLineRows((rows) =>
+      rows.map((r) => {
+        if (r.id !== rowId) return r
+        const next = { ...r, ...patch }
+        if (patch.rmItemId !== undefined && patch.rmItemId !== r.rmItemId) {
+          next.variationId = ""
+        }
+        return next
+      })
+    )
+    if (patch.rmItemId !== undefined && patch.rmItemId.trim()) {
+      loadBomVariationsForItem(patch.rmItemId.trim())
+    }
+  }
+
+  const plannedQtyKgForBom = useMemo(() => {
+    const raw = formData.plannedQty.trim()
+    if (!raw) return null
+    const q = parseFloat(raw)
+    if (!Number.isFinite(q) || q <= 0) return null
+    return q
+  }, [formData.plannedQty])
+
+  const bomLayerQtyKgStrings = useMemo(
+    () =>
+      computeBomLayerQtyKgStrings(
+        plannedQtyKgForBom,
+        bomLineRows,
+        bomRmItemsById,
+        bomVariationsByItemId,
+      ),
+    [plannedQtyKgForBom, bomLineRows, bomRmItemsById, bomVariationsByItemId],
+  )
+
   const handleEnterKey = (
     event: React.KeyboardEvent<HTMLInputElement | HTMLButtonElement>,
     index: number
@@ -344,6 +524,7 @@ export default function WorkOrder() {
           operatorName: "",
           shift: "",
         })
+        resetBomLines()
         setFormErrors({})
         setIsAddWorkOrderOpen(false)
       })
@@ -402,6 +583,7 @@ export default function WorkOrder() {
       operatorName: "",
       shift: "",
     })
+    resetBomLines()
     setFormErrors({})
   }
 
@@ -439,6 +621,41 @@ export default function WorkOrder() {
       )
     } catch (error) {
       console.error("Failed to load parties:", error)
+    }
+  }
+
+  /** New parties from work order are customer type so they appear in customer/both lists. */
+  const createPartyFromWorkOrder = async (label: string, mode: "add" | "edit") => {
+    const code = label.trim()
+    if (!code) return
+    try {
+      const created = await createParty({
+        partyCode: code,
+        partyName: code,
+        partyType: NEW_WORK_ORDER_PARTY_TYPE,
+      })
+      setPartyOptions((prev) => {
+        const next = [...prev.filter((o) => o.value !== String(created.id)), { value: String(created.id), label: created.partyCode }]
+        return next.sort((a, b) => a.label.localeCompare(b.label))
+      })
+      if (mode === "add") {
+        handleInputChange("partyId", String(created.id))
+        setFormErrors((prev) => ({ ...prev, partyId: undefined }))
+      } else {
+        handleEditInputChange("partyId", String(created.id))
+        setEditErrors((prev) => ({ ...prev, partyId: undefined }))
+      }
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === "object" && "response" in err
+          ? (err as { response?: { data?: { detail?: string } } }).response?.data?.detail
+          : undefined
+      const detail = typeof msg === "string" ? msg : "Could not create party."
+      if (mode === "add") {
+        setFormErrors((prev) => ({ ...prev, partyId: detail }))
+      } else {
+        setEditErrors((prev) => ({ ...prev, partyId: detail }))
+      }
     }
   }
 
@@ -517,6 +734,41 @@ export default function WorkOrder() {
       fetchItemsForParty(parseInt(editFormData.partyId, 10))
     }
   }, [isEditWorkOrderOpen, editFormData.partyId])
+
+  useEffect(() => {
+    if (!isAddWorkOrderOpen) return
+    let cancelled = false
+    setBomRmItemsLoading(true)
+    getItems(0, 500)
+      .then((items) => {
+        if (cancelled) return
+        const rm = items.filter(isRmItemForBom)
+        const byId: Record<string, Item> = {}
+        for (const i of rm) {
+          byId[String(i.id)] = i
+        }
+        setBomRmItemsById(byId)
+        setBomRmItemOptions(
+          rm.map((i) => ({
+            value: String(i.id),
+            label: i.itemCode,
+            description: i.itemName,
+          }))
+        )
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBomRmItemOptions([])
+          setBomRmItemsById({})
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setBomRmItemsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isAddWorkOrderOpen])
 
   return (
     <div className="px-6 pt-2 pb-6">
@@ -762,8 +1014,10 @@ export default function WorkOrder() {
                       onValueChange={(value) =>
                         handleInputChange("partyId", value ?? "")
                       }
+                      onCreateOption={(label) => void createPartyFromWorkOrder(label, "add")}
                       placeholder="Select party"
                       searchPlaceholder="Search party..."
+                      createLabel="Create party"
                       triggerRef={(el) => {
                         addFieldRefs.current[0] = el
                       }}
@@ -847,7 +1101,184 @@ export default function WorkOrder() {
                   </div>
                 </div>
 
-                {/* Job Card Section */}
+                {/* BOM (bill of materials) */}
+                <div className="border-t pt-6 mt-6">
+                  <h3 className="text-sm font-semibold mb-4">BOM</h3>
+                  <div className="space-y-3 mb-6">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead className="bg-muted/40 text-xs font-semibold w-14 rounded-tl-md border-b">
+                            Layer
+                          </TableHead>
+                          <TableHead className="bg-muted/40 text-xs font-semibold min-w-[9rem] border-b">
+                            Structure (RM item)
+                          </TableHead>
+                          <TableHead className="bg-muted/40 text-xs font-semibold min-w-[9rem] border-b">
+                            Variation
+                          </TableHead>
+                          <TableHead className="bg-muted/40 text-xs font-semibold w-[7rem] border-b">
+                            On hand
+                          </TableHead>
+                          <TableHead className="bg-muted/40 text-xs font-semibold w-[6.5rem] border-b">
+                            Qty (kg)
+                          </TableHead>
+                          <TableHead className="bg-muted/40 w-10 border-b rounded-tr-md p-0" />
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {bomLineRows.map((row, index) => {
+                          const qtyDisplay = bomLayerQtyKgStrings[index] ?? "—"
+                          const variations = row.rmItemId
+                            ? bomVariationsByItemId[row.rmItemId]
+                            : undefined
+                          const selectedVar =
+                            row.variationId.trim() && variations
+                              ? variations.find((x) => String(x.id) === row.variationId)
+                              : undefined
+                          const onHandQty = selectedVar != null ? selectedVar.currentQty : null
+                          const requiredKg = parseBomLayerRequiredKg(qtyDisplay)
+                          const onHandDisplay =
+                            onHandQty == null || !Number.isFinite(onHandQty)
+                              ? { text: "—", className: "text-muted-foreground" }
+                              : {
+                                  text: onHandQty.toLocaleString(undefined, {
+                                    maximumFractionDigits: 3,
+                                  }),
+                                  className: bomLineOnHandTextClass(
+                                    onHandQty,
+                                    requiredKg,
+                                    selectedVar?.lowQuantity ?? null,
+                                  ),
+                                }
+                          return (
+                            <TableRow key={row.id} className="hover:bg-transparent">
+                              <TableCell className="py-2 align-middle">
+                                <div
+                                  className="flex h-9 min-w-[2.25rem] items-center justify-center rounded-md border border-input bg-muted/30 px-2 text-sm font-medium tabular-nums"
+                                  aria-label={`Layer ${index + 1}`}
+                                >
+                                  {index + 1}
+                                </div>
+                              </TableCell>
+                              <TableCell className="py-2 align-middle min-w-[9rem]">
+                                <CreatableCombobox
+                                  options={bomRmItemOptions}
+                                  value={row.rmItemId || null}
+                                  onValueChange={(value) =>
+                                    updateBomLineRow(row.id, { rmItemId: value ?? "" })
+                                  }
+                                  placeholder="Select RM item"
+                                  searchPlaceholder="Search RM item…"
+                                  emptyMessage="No RM items found."
+                                  loading={bomRmItemsLoading}
+                                />
+                              </TableCell>
+                              <TableCell className="py-2 align-middle min-w-[9rem]">
+                                <Select
+                                  value={row.variationId || undefined}
+                                  onValueChange={(value) =>
+                                    updateBomLineRow(row.id, { variationId: value })
+                                  }
+                                  disabled={!row.rmItemId.trim()}
+                                >
+                                  <SelectTrigger
+                                    className="w-full"
+                                    icon={ArrowRight}
+                                    disabled={!row.rmItemId.trim()}
+                                  >
+                                    <SelectValue
+                                      placeholder={
+                                        !row.rmItemId.trim()
+                                          ? "Select RM item first"
+                                          : variations === undefined
+                                            ? "Loading…"
+                                            : variations.length === 0
+                                              ? "No variations"
+                                              : "Select variation"
+                                      }
+                                    />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {(variations ?? []).map((v) => (
+                                      <SelectItem key={v.id} value={String(v.id)}>
+                                        {formatVariationOptionLabel(v)}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </TableCell>
+                              <TableCell className="py-2 align-middle">
+                                <div
+                                  className={`flex h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm tabular-nums ${onHandDisplay.className}`}
+                                  title="Green: on hand ≥ this layer’s kg need and projected stock stays above low qty. Amber: enough for this layer but projected balance after the job is at or below low qty. Red: not enough for this layer (or no stock)."
+                                >
+                                  {onHandDisplay.text}
+                                </div>
+                              </TableCell>
+                              <TableCell className="py-2 align-middle">
+                                <div
+                                  className="flex h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm tabular-nums text-foreground"
+                                  aria-label="Planned quantity allocated to this layer"
+                                  title={
+                                    plannedQtyKgForBom != null &&
+                                    bomLineRows.every(
+                                      (r) =>
+                                        r.rmItemId.trim() &&
+                                        r.variationId.trim() &&
+                                        rmFilmLayerWeightFactor(
+                                          bomRmItemsById[r.rmItemId],
+                                          bomVariationsByItemId[r.rmItemId]?.find(
+                                            (x) => String(x.id) === r.variationId,
+                                          ),
+                                        ) != null,
+                                    )
+                                      ? "Split by density × micron (RM film) so layers sum to planned qty."
+                                      : "Equal split across layers, or enter planned qty / complete RM film + variation for density-based split."
+                                  }
+                                >
+                                  {qtyDisplay}
+                                  {qtyDisplay !== "—" ? (
+                                    <span className="ml-1 text-xs text-muted-foreground font-normal">
+                                      kg
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </TableCell>
+                              <TableCell className="w-10 p-2 align-middle">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                                  disabled={bomLineRows.length <= 1}
+                                  onClick={() => removeBomLineRow(row.id)}
+                                  aria-label="Remove row"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                    </Table>
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-1"
+                        onClick={addBomLineRow}
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add row
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Job card (machine / operator / shift) */}
                 <div className="border-t pt-6 mt-6">
                   <h3 className="text-sm font-semibold mb-4">Job Card Details</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -975,8 +1406,10 @@ export default function WorkOrder() {
                       onValueChange={(value) =>
                         handleEditInputChange("partyId", value ?? "")
                       }
+                      onCreateOption={(label) => void createPartyFromWorkOrder(label, "edit")}
                       placeholder="Select party"
                       searchPlaceholder="Search party..."
+                      createLabel="Create party"
                     />
                     {editErrors.partyId && (
                       <p className="text-sm text-red-500">{editErrors.partyId}</p>

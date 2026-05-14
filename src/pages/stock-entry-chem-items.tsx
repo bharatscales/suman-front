@@ -8,6 +8,7 @@ import { getItems, createItem, type Item } from "@/lib/item-api"
 import { getAllTemplates, type TemplateMaster } from "@/lib/template-api"
 import { createPrintJob, getPrintJob } from "@/lib/print-job-api"
 import api from "@/lib/axios"
+import { formatISODateToDDMMYYYY } from "@/lib/date-local"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { CreatableCombobox, type CreatableOption } from "@/components/ui/creatable-combobox"
@@ -81,22 +82,11 @@ export default function StockEntryChemItems() {
   const colorInputRefs = useRef<(HTMLInputElement | null)[]>([])
   const qtyInputRefs = useRef<(HTMLInputElement | null)[]>([])
 
-  const formatVoucherDate = (dateValue?: string) => {
-    if (!dateValue) return "-"
-    const date = new Date(dateValue)
-    if (Number.isNaN(date.getTime())) return dateValue
-    return date.toLocaleDateString("en-GB")
-  }
+  const formatVoucherDate = (dateValue?: string) =>
+    dateValue ? formatISODateToDDMMYYYY(dateValue) || dateValue || "-" : "-"
 
-  const formatVoucherDateForPrint = (dateValue?: string) => {
-    if (!dateValue) return ""
-    const date = new Date(dateValue)
-    if (Number.isNaN(date.getTime())) return dateValue
-    const day = String(date.getDate()).padStart(2, "0")
-    const month = String(date.getMonth() + 1).padStart(2, "0")
-    const year = date.getFullYear()
-    return `${day}-${month}-${year}`
-  }
+  const formatVoucherDateForPrint = (dateValue?: string) =>
+    dateValue ? formatISODateToDDMMYYYY(dateValue) || dateValue : ""
 
   const fetchChemStock = async () => {
     if (!voucherId) return
@@ -255,7 +245,7 @@ export default function StockEntryChemItems() {
         getStockVoucher(Number(voucherId)).then(voucher => {
           setStockVoucher(voucher)
           if (voucher.stockType && voucher.stockType !== "ink/adhesive/chemical") {
-            setError(`This page only handles "Ink/Adhesive/Chemical" stock type. This voucher is for "${voucher.stockType}".`)
+            setError(`This purchase type must be ink/adhesive/chemical. This document is "${voucher.stockType}".`)
             setIsLoading(false)
             return voucher
           }
@@ -960,7 +950,7 @@ export default function StockEntryChemItems() {
       <div className="mb-6">
         <nav className="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-400 mb-4 flex-wrap">
           <Link to="/manufacturing/stock-entry" className="hover:text-gray-900 dark:hover:text-gray-100">
-            Stock Entry
+            Purchase
           </Link>
           {stockVoucher?.vendorId ? (
             <>
@@ -975,11 +965,11 @@ export default function StockEntryChemItems() {
           ) : null}
           <ChevronRight className="h-4 w-4 shrink-0" />
           <span className="text-gray-900 dark:text-gray-100">
-            Voucher #{voucherId}
+            Purchase #{voucherId}
           </span>
         </nav>
         <div>
-          <h1 className="text-lg sm:text-xl font-bold">Ink/Adhesive/Chemical Stock Entry</h1>
+          <h1 className="text-lg sm:text-xl font-bold">Ink / adhesive / chemical purchase</h1>
         </div>
       </div>
 

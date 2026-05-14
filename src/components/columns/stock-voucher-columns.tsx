@@ -9,6 +9,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { formatISODateToDDMMYYYY } from "@/lib/date-local"
 
 export type StockVoucher = {
   id: number
@@ -60,7 +61,7 @@ export const getStockVoucherColumns = ({
   {
     accessorKey: "stockType",
     header: ({ column }) => (
-      <ColumnHeader title="STOCK TYPE" column={column} placeholder="Filter stock type..." />
+      <ColumnHeader title="PURCHASE TYPE" column={column} placeholder="Filter purchase type..." />
     ),
     cell: ({ row }) => {
       const stockType = row.getValue("stockType") as string
@@ -81,6 +82,13 @@ export const getStockVoucherColumns = ({
     header: ({ column }) => (
       <ColumnHeader title="DATE" column={column} placeholder="Filter date..." />
     ),
+    cell: ({ row }) => (
+      <div className="text-sm">
+        {formatISODateToDDMMYYYY(row.getValue("invoiceDate") as string) ||
+          (row.getValue("invoiceDate") as string) ||
+          "-"}
+      </div>
+    ),
   },
   {
     id: "actions",
@@ -99,11 +107,11 @@ export const getStockVoucherColumns = ({
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
             <DropdownMenuItem onClick={() => onEdit(voucher)}>
               <Edit className="mr-2 h-4 w-4" />
-              Edit voucher
+              Edit purchase
             </DropdownMenuItem>
             <DropdownMenuItem className="text-red-600" onClick={() => onDelete(voucher)}>
               <Trash2 className="mr-2 h-4 w-4" />
-              Delete voucher
+              Delete purchase
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

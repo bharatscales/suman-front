@@ -1,12 +1,12 @@
-import { BarChart3, Box } from "lucide-react"
+import { BarChart3, Box, ClipboardList } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { rmReportBlocks } from "../constants"
 
 type StockDashboardProps = {
   onNavigate: (path: string) => void
 }
 
+/** Stock dept home — quantity-based ledger; legacy roll/issue report tiles removed. */
 export function StockDashboard({ onNavigate }: StockDashboardProps) {
   return (
     <div className="px-6 pt-2 pb-6">
@@ -17,7 +17,7 @@ export function StockDashboard({ onNavigate }: StockDashboardProps) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 max-w-2xl mb-8">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 max-w-4xl">
         <Button
           type="button"
           variant="outline"
@@ -25,38 +25,34 @@ export function StockDashboard({ onNavigate }: StockDashboardProps) {
           onClick={() => onNavigate("/manufacturing/stock-entry")}
         >
           <Box className="h-6 w-6" />
-          <span>Stock Entry</span>
+          <span>Purchase</span>
         </Button>
         <Button
           type="button"
           variant="outline"
           className="h-24 flex flex-col items-center justify-center gap-2 text-base"
-          onClick={() => onNavigate("/manufacturing/reports/stock")}
+          onClick={() => onNavigate("/manufacturing/reports")}
         >
           <BarChart3 className="h-6 w-6" />
-          <span>Stock Report</span>
+          <span>Reports</span>
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-24 flex flex-col items-center justify-center gap-2 text-base"
+          onClick={() => onNavigate("/masters/item")}
+        >
+          <ClipboardList className="h-6 w-6" />
+          <span>Items</span>
         </Button>
       </div>
 
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
-          RM Report
-        </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {rmReportBlocks.map(({ label, icon: Icon, path }) => (
-            <Button
-              key={path}
-              type="button"
-              variant="outline"
-              className="h-20 flex flex-col items-center justify-center gap-1.5 text-sm"
-              onClick={() => onNavigate(path)}
-            >
-              <Icon className="h-5 w-5" />
-              <span className="text-center leading-tight">{label}</span>
-            </Button>
-          ))}
-        </div>
-      </div>
+      <p className="text-sm text-muted-foreground mt-6 max-w-md">
+        Use <strong>Reports</strong> for RM film / ink / adhesive / chemical stock and issued reports.
+        RM film quantity ledger: <strong>Manufacturing → Ledger → RM film ledger</strong>.
+        Other items: <strong>Masters → Item</strong>, row menu → <strong>Item ledger</strong>.
+        Record supplier receipts under <strong>Purchase</strong>.
+      </p>
     </div>
   )
 }

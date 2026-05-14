@@ -36,13 +36,8 @@ function getPartyColumns(): ColumnDef<PartyRow>[] {
     },
     {
       accessorKey: "voucher_count",
-      header: ({ column }) => <ColumnHeader title="VOUCHERS" column={column} placeholder="Filter..." />,
+      header: ({ column }) => <ColumnHeader title="PURCHASES" column={column} placeholder="Filter..." />,
       cell: ({ row }) => <div className="font-medium tabular-nums">{row.getValue("voucher_count")}</div>,
-    },
-    {
-      accessorKey: "rolls_count",
-      header: ({ column }) => <ColumnHeader title="ROLLS" column={column} placeholder="Filter..." />,
-      cell: ({ row }) => <div className="font-medium tabular-nums">{row.getValue("rolls_count")}</div>,
     },
   ]
 }
@@ -102,13 +97,13 @@ export default function StockEntryPartyIndex() {
     <div className="px-6 pt-2 pb-6">
       <div className="mb-6">
         <nav className="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-400 mb-4">
-          <span className="text-gray-900 dark:text-gray-100 font-medium">Stock Entry</span>
+          <span className="text-gray-900 dark:text-gray-100 font-medium">Purchase</span>
         </nav>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-lg sm:text-xl font-bold">Stock Entry</h1>
+            <h1 className="text-lg sm:text-xl font-bold">Purchase</h1>
             <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
-              Select a party to view vouchers and roll lines.
+              Select a party to view purchases and quantities received.
             </p>
           </div>
           <div className="flex items-center space-x-2">
@@ -125,7 +120,7 @@ export default function StockEntryPartyIndex() {
             </Button>
             <Button onClick={() => setIsAddOpen(true)} size="sm">
               <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Add Stock Voucher</span>
+              <span className="hidden sm:inline">Add purchase</span>
             </Button>
           </div>
         </div>
@@ -157,7 +152,7 @@ export default function StockEntryPartyIndex() {
       {rows.length === 0 && !isLoading && !error && (
         <div className="text-center py-8">
           <p className="text-gray-500 dark:text-gray-400">
-            No parties with stock vouchers yet. Add a stock voucher to get started.
+            No parties with purchases yet. Add a purchase to get started.
           </p>
         </div>
       )}

@@ -5,6 +5,7 @@ import { DataTable } from "@/components/data-table"
 import { getRollsStockColumns, type RollsStockRow } from "@/components/columns/rolls-stock-columns"
 import { getAllRollsStock, exportRollsStockItemWiseXlsx, exportRollsStockSummaryXlsx, bulkIssueRollsStock } from "@/lib/rolls-stock-api"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 import { getItems, type Item } from "@/lib/item-api"
 import {
   DropdownMenu,
@@ -12,11 +13,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { formatLocalDateDDMMYYYY } from "@/lib/date-local"
 
 const PAGE_SIZE = 100
 
+const ROLL_FILTER_ALL = "__all__"
+
 export default function StockReport() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const itemCodeFilter = searchParams.get("itemCode") ?? undefined
   const [rollsStock, setRollsStock] = useState<RollsStockRow[]>([])
   const [items, setItems] = useState<Item[]>([])
@@ -37,6 +48,11 @@ export default function StockReport() {
     }
     return map
   }, [items])
+
+  const rmFilmItems = useMemo(
+    () => items.filter((i) => i.itemGroup.toLowerCase() === "rm film"),
+    [items],
+  )
 
   const filteredRollsStock = useMemo(() => {
     const withCustomer: RollsStockRow[] = rollsStock.map((row) => ({
@@ -112,7 +128,7 @@ export default function StockReport() {
         setIsIssuing(false)
       }
     },
-    []
+    [fetchRollsStock],
   )
 
   const handleItemWiseExportXlsx = async () => {
@@ -122,7 +138,7 @@ export default function StockReport() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      a.download = `Rm-Film-Stock-ItemWise-${new Date().toISOString().slice(0, 10)}.xlsx`
+      a.download = `Rm-Film-Stock-ItemWise-${formatLocalDateDDMMYYYY(new Date())}.xlsx`
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
@@ -142,7 +158,7 @@ export default function StockReport() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      const dateStr = new Date().toISOString().slice(0, 10)
+      const dateStr = formatLocalDateDDMMYYYY(new Date())
       a.download =
         itemCodeFilter != null && itemCodeFilter.trim() !== ""
           ? `${itemCodeFilter.trim()}_summary_${dateStr}.xlsx`
@@ -184,7 +200,7 @@ export default function StockReport() {
 
   return (
     <div className="px-6 pt-2 pb-6">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-lg sm:text-xl font-bold">
             Rm Film Stock{itemCodeFilter ? ` — ${itemCodeFilter}` : ""}
@@ -195,7 +211,31 @@ export default function StockReport() {
               : "View and analyze RM film stock (virgin RM stage only)."}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:gap-2">
+          <div className="flex min-w-[14rem] flex-col gap-1 sm:mr-2">
+            <Label className="text-xs text-muted-foreground">Filter rolls by item</Label>
+            <Select
+              value={itemCodeFilter ?? ROLL_FILTER_ALL}
+              onValueChange={(v) => {
+                if (v === ROLL_FILTER_ALL) setSearchParams({})
+                else setSearchParams({ itemCode: v })
+              }}
+            >
+              <SelectTrigger className="h-9 w-full sm:w-[220px]">
+                <SelectValue placeholder="All items" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ROLL_FILTER_ALL}>All items</SelectItem>
+                {[...rmFilmItems]
+                  .sort((a, b) => a.itemCode.localeCompare(b.itemCode))
+                  .map((it) => (
+                    <SelectItem key={it.id} value={it.itemCode}>
+                      {it.itemCode} — {it.itemName}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm">

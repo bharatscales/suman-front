@@ -3,6 +3,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import Home from "./home"
 import Users from "./users"
 import Item from "./item"
+import ItemNew from "./item-new"
 import Party from "./party"
 import Template from "./template"
 import Machine from "./machine"
@@ -16,6 +17,7 @@ import StockEntry from "./stock-entry"
 import StockEntryPartyIndex from "./stock-entry-party-index"
 import StockEntryItems from "./stock-entry-items"
 import StockEntryChemItems from "./stock-entry-chem-items"
+import StockEntryLines from "./stock-entry-lines"
 import Reports from "./reports"
 import WipReport from "./wip-report"
 import StockReport from "./stock-report"
@@ -26,6 +28,8 @@ import AdhesiveStockReport from "./adhesive-stock-report"
 import AdhesiveIssuesReport from "./adhesive-issues-report"
 import ChemicalStockReport from "./chemical-stock-report"
 import ChemicalIssuesReport from "./chemical-issues-report"
+import RmFilmLedger from "./rm-film-ledger"
+import ItemLedger from "./item-ledger"
 import { useLocation } from "react-router-dom"
 import { Menu } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -60,6 +64,7 @@ const PRINTING_USER_BLOCKED_PATHS = [
   "/manufacturing/reports/ink-stock",
   "/manufacturing/reports/adhesive-stock",
   "/manufacturing/reports/chemical-stock",
+  "/manufacturing/ledger/rm-film",
 ];
 const isPrintingUserBlockedPath = (path: string) =>
   path === "/manufacturing/stock-entry" ||
@@ -72,6 +77,7 @@ const isInspectUserBlockedPath = (path: string) =>
   path === "/manufacturing/stock-entry" ||
   path.startsWith("/manufacturing/stock-entry/") ||
   path.startsWith("/manufacturing/reports") ||
+  path.startsWith("/manufacturing/ledger") ||
   path.startsWith("/masters/") ||
   path === "/users";
 
@@ -179,8 +185,18 @@ export default function Layout() {
 
       case "/users":
         return <Users />;
+      case "/masters/item/new":
+        return <ItemNew />;
       case "/masters/item":
         return <Item />;
+    }
+    if (
+      location.pathname.startsWith("/masters/item/") &&
+      location.pathname.endsWith("/ledger")
+    ) {
+      return <ItemLedger />;
+    }
+    switch (location.pathname) {
       case "/masters/party":
         return <Party />;
       case "/masters/template":
@@ -210,12 +226,11 @@ export default function Layout() {
           return <StockEntry />;
         }
         if (location.pathname.startsWith("/manufacturing/stock-entry/") && location.pathname !== "/manufacturing/stock-entry") {
-          // Check if it's a chem stock entry page
-          if (location.pathname.endsWith("/chem")) {
-            return <StockEntryChemItems />;
-          }
-          // Default to rolls stock entry
-          return <StockEntryItems />;
+          // Quantity-based voucher-lines flow (new) - replaces the roll/chem barcode flows.
+          // Old StockEntryItems / StockEntryChemItems are still compiled in for reference.
+          void StockEntryItems
+          void StockEntryChemItems
+          return <StockEntryLines />;
         }
         if (location.pathname === "/manufacturing/reports") {
           return <Reports />;
@@ -258,6 +273,9 @@ export default function Layout() {
         }
         if (location.pathname === "/manufacturing/reports/wip-lamination") {
           return <WipReport />;
+        }
+        if (location.pathname === "/manufacturing/ledger/rm-film") {
+          return <RmFilmLedger />;
         }
         return <Home />;
     }

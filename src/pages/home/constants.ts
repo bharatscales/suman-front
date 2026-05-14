@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 
 export const homeActions = [
-  { label: "Stock", icon: Box, path: "/manufacturing/stock-entry" },
+  { label: "Purchase", icon: Box, path: "/manufacturing/stock-entry" },
   { label: "Work Order", icon: Factory, path: "/manufacturing/work-order" },
   { label: "Printing", icon: Printer },
   { label: "Inspection", icon: ClipboardCheck },
@@ -34,12 +34,17 @@ export const floorDepartmentBlocks = [
 ] as const
 
 export const rmReportBlocks = [
-  { label: "Rm Film Stock", icon: Cylinder, path: "/manufacturing/reports/stock" },
-  { label: "Rm Film Issued", icon: Cylinder, path: "/manufacturing/reports/roll-issues" },
-  { label: "Rm Ink Stock", icon: Droplets, path: "/manufacturing/reports/ink-stock" },
-  { label: "Rm Ink Issued", icon: Droplets, path: "/manufacturing/reports/ink-issues" },
-  { label: "Rm Adhesive Stock", icon: StickyNote, path: "/manufacturing/reports/adhesive-stock" },
-  { label: "Rm Adhesive Issued", icon: StickyNote, path: "/manufacturing/reports/adhesive-issues" },
-  { label: "Rm Chemical Stock", icon: FlaskConical, path: "/manufacturing/reports/chemical-stock" },
-  { label: "Rm Chemical Issued", icon: FlaskConical, path: "/manufacturing/reports/chemical-issues" },
+  { label: "RM Film stock", icon: Cylinder, path: "/manufacturing/reports/stock" },
+  { label: "RM Film issued", icon: Cylinder, path: "/manufacturing/reports/roll-issues" },
+  { label: "RM Ink stock", icon: Droplets, path: "/manufacturing/reports/ink-stock" },
+  { label: "RM Ink issued", icon: Droplets, path: "/manufacturing/reports/ink-issues" },
+  { label: "RM Adhesive stock", icon: StickyNote, path: "/manufacturing/reports/adhesive-stock" },
+  { label: "RM Adhesive issued", icon: StickyNote, path: "/manufacturing/reports/adhesive-issues" },
+  { label: "RM Chemical stock", icon: FlaskConical, path: "/manufacturing/reports/chemical-stock" },
+  { label: "RM Chemical issued", icon: FlaskConical, path: "/manufacturing/reports/chemical-issues" },
 ]
+
+/** Ledgers submenu (quantity / item ledger), parallel to Reports in the sidebar. */
+export const ledgerMenuBlocks = [
+  { label: "RM film ledger", path: "/manufacturing/ledger/rm-film" },
+] as const

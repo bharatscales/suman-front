@@ -23,7 +23,7 @@ export function GeneralDashboard({ isPrintingUser, onNavigate }: GeneralDashboar
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 max-w-4xl">
         {homeActions
           .filter(({ path, label }) => {
-            if (isPrintingUser && (path === "/manufacturing/stock-entry" || label === "Stock")) {
+            if (isPrintingUser && (path === "/manufacturing/stock-entry" || label === "Purchase")) {
               return false
             }
             return true

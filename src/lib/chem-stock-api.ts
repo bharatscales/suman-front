@@ -2,7 +2,7 @@ import api from "./axios"
 
 export type ChemItemGroup = "ink" | "adhesive" | "chemical"
 
-/** Payload for create/update chem stock (stock entry page). */
+/** Payload for create/update chem stock (purchase page). */
 export type ChemStockPayload = {
   itemId: number
   color?: string

@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/contexts/AuthContext"
+import { formatISODateTimeDisplay } from "@/lib/date-local"
 
 export type Transport = {
   id: number
@@ -103,7 +104,7 @@ export const createTransportColumns = (
       const created_at = row.getValue("created_at") as string
       return (
         <div className="text-sm text-gray-600 dark:text-gray-400">
-          {new Date(created_at).toLocaleDateString()}
+          {formatISODateTimeDisplay(created_at) || "-"}
         </div>
       )
     },

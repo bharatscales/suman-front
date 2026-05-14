@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import { Plus, RefreshCw, X } from "lucide-react"
 import { DataTable } from "@/components/data-table"
 import { getItemColumns, type Item } from "@/components/columns/item-columns"
@@ -8,9 +9,10 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { CreatableCombobox, type CreatableOption } from "@/components/ui/creatable-combobox"
 import api from "@/lib/axios"
-import { getItems, createItem, updateItem, deleteItem, type ItemPayload } from "@/lib/item-api"
-import { getAllParties } from "@/lib/party-api"
+import { getItems, deleteItem, updateItem, type ItemPayload } from "@/lib/item-api"
+import { getPartyCustomers } from "@/lib/party-api"
 import { useAuth } from "@/contexts/AuthContext"
+import { VariationManagerDialog } from "@/components/variation-manager-dialog"
 
 type ItemForm = {
   itemCode: string
@@ -18,10 +20,12 @@ type ItemForm = {
   itemGroup: string
   partyId: string
   uom: string
+  density: string
 }
 
 export default function Item() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const canEdit = user?.role === "admin" || user?.role === "superuser"
 
   const fallbackItemGroups: CreatableOption[] = [
@@ -33,24 +37,17 @@ export default function Item() {
     { value: "chemical", label: "Chemical" },
   ]
   const fallbackUoms: CreatableOption[] = [{ value: "Nos", label: "Nos" }]
-  const [isAddItemOpen, setIsAddItemOpen] = useState(false)
   const [isEditItemOpen, setIsEditItemOpen] = useState(false)
   const [editItemId, setEditItemId] = useState<number | null>(null)
-  const [formData, setFormData] = useState<ItemForm>({
-    itemCode: "",
-    itemName: "",
-    itemGroup: "",
-    partyId: "",
-    uom: "",
-  })
-  const [formErrors, setFormErrors] = useState<Partial<Record<keyof ItemForm, string>>>({})
   const [items, setItems] = useState<Item[]>([])
+  const [variationsTarget, setVariationsTarget] = useState<Item | null>(null)
   const [editFormData, setEditFormData] = useState<ItemForm>({
     itemCode: "",
     itemName: "",
     itemGroup: "",
     partyId: "",
     uom: "",
+    density: "",
   })
   const [editErrors, setEditErrors] = useState<Partial<Record<keyof ItemForm, string>>>({})
   const [itemGroupOptions, setItemGroupOptions] = useState<CreatableOption[]>(fallbackItemGroups)
@@ -60,7 +57,6 @@ export default function Item() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const addFieldRefs = useRef<Array<HTMLInputElement | HTMLButtonElement | null>>([])
 
   const fetchItems = async () => {
     try {
@@ -100,7 +96,7 @@ export default function Item() {
   }
 
   const handleAddItem = () => {
-    setIsAddItemOpen(true)
+    navigate("/masters/item/new")
   }
 
   const handleEditItemOpen = (item: Item) => {
@@ -111,42 +107,34 @@ export default function Item() {
       itemGroup: item.itemGroup,
       partyId: item.partyId != null ? String(item.partyId) : "",
       uom: item.uom,
+      density:
+        item.itemGroup === "rm film" && item.density != null && !Number.isNaN(item.density)
+          ? String(item.density)
+          : "",
     })
     setEditErrors({})
     setIsEditItemOpen(true)
-  }
-
-  const handleInputChange = (field: keyof ItemForm, value: string) => {
-    setFormData(prev => {
-      if (field === "itemCode") {
-        const shouldSyncName =
-          !prev.itemName.trim() || prev.itemName === prev.itemCode
-        return {
-          ...prev,
-          itemCode: value,
-          itemName: shouldSyncName ? value : prev.itemName,
+    void (async () => {
+      try {
+        const data = await getPartyCustomers()
+        const opts = data.map((p) => ({ value: p.id.toString(), label: p.partyCode }))
+        if (
+          item.itemGroup === "fg variety" &&
+          item.partyId != null &&
+          !opts.some((o) => o.value === String(item.partyId))
+        ) {
+          opts.push({
+            value: String(item.partyId),
+            label: item.partyCode
+              ? `${item.partyCode} (not customer/both — change party)`
+              : `Party #${item.partyId}`,
+          })
         }
+        setPartyOptions(opts)
+      } catch {
+        /* keep options from initial fetch */
       }
-      if (field === "itemGroup" && value !== "fg variety") {
-        return { ...prev, [field]: value, partyId: "" }
-      }
-      return { ...prev, [field]: value }
-    })
-    if (formErrors[field]) {
-      setFormErrors(prev => ({ ...prev, [field]: undefined }))
-    }
-  }
-
-  const handleEnterKey = (
-    event: React.KeyboardEvent<HTMLInputElement | HTMLButtonElement>,
-    index: number
-  ) => {
-    if (event.key !== "Enter") return
-    const nextField = addFieldRefs.current[index + 1]
-    if (nextField) {
-      event.preventDefault()
-      nextField.focus()
-    }
+    })()
   }
 
   const handleEditInputChange = (field: keyof ItemForm, value: string) => {
@@ -160,8 +148,17 @@ export default function Item() {
           itemName: shouldSyncName ? value : prev.itemName,
         }
       }
-      if (field === "itemGroup" && value !== "fg variety") {
-        return { ...prev, [field]: value, partyId: "" }
+      if (field === "itemGroup") {
+        const g = (value ?? "").trim()
+        if (g === "fg variety") {
+          return { ...prev, [field]: value, density: "" }
+        }
+        return {
+          ...prev,
+          [field]: value,
+          partyId: "",
+          density: g === "rm film" ? prev.density : "",
+        }
       }
       return { ...prev, [field]: value }
     })
@@ -186,29 +183,10 @@ export default function Item() {
         }
         return [...prev, { value, label: value }]
       })
-      handleInputChange("uom", value)
       handleEditInputChange("uom", value)
     } catch (error) {
       console.error("Failed to create UOM:", error)
     }
-  }
-
-  const validateForm = (): boolean => {
-    const errors: Partial<Record<keyof ItemForm, string>> = {}
-
-    if (!formData.itemCode.trim()) {
-      errors.itemCode = "Item code is required"
-    }
-    if (!formData.itemGroup.trim()) {
-      errors.itemGroup = "Item group is required"
-    }
-    if (!formData.uom.trim()) {
-      errors.uom = "Default unit of measure is required"
-    }
-    // Item code uniqueness will be checked by API
-
-    setFormErrors(errors)
-    return Object.keys(errors).length === 0
   }
 
   const validateEditForm = (): boolean => {
@@ -223,50 +201,19 @@ export default function Item() {
     if (!editFormData.uom.trim()) {
       errors.uom = "Default unit of measure is required"
     }
+    if (editFormData.itemGroup.trim() === "rm film") {
+      const ds = editFormData.density.trim()
+      if (ds !== "" && Number.isNaN(Number(ds))) {
+        errors.density = "Density must be a valid number"
+      }
+    }
+    if (editFormData.itemGroup.trim() === "fg variety" && !editFormData.partyId.trim()) {
+      errors.partyId = "Customer is required for FG Variety"
+    }
     // Item code uniqueness will be checked by API
 
     setEditErrors(errors)
     return Object.keys(errors).length === 0
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!validateForm()) return
-
-    setIsSubmitting(true)
-    setError(null)
-
-    try {
-      const uomId = getUomId(formData.uom)
-      const payload: ItemPayload = {
-        itemCode: formData.itemCode.trim(),
-        itemName: formData.itemName.trim() || formData.itemCode.trim(),
-        itemGroup: formData.itemGroup.trim(),
-        partyId: formData.partyId.trim() ? parseInt(formData.partyId, 10) : undefined,
-        uomId: uomId,
-      }
-
-      const newItem = await createItem(payload)
-      setItems(prev => [newItem, ...prev])
-      setFormData({
-        itemCode: "",
-        itemName: "",
-        itemGroup: "",
-        partyId: "",
-        uom: "",
-      })
-      setFormErrors({})
-      setIsAddItemOpen(false)
-    } catch (err: any) {
-      console.error("Error creating item:", err)
-      const errorMsg = err.response?.data?.detail || "Failed to create item. Please try again."
-      setError(errorMsg)
-      if (err.response?.status === 400 && err.response?.data?.detail?.includes("already exists")) {
-        setFormErrors({ itemCode: "Item code already exists" })
-      }
-    } finally {
-      setIsSubmitting(false)
-    }
   }
 
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -284,6 +231,12 @@ export default function Item() {
         itemGroup: editFormData.itemGroup.trim(),
         partyId: editFormData.partyId.trim() ? parseInt(editFormData.partyId, 10) : null,
         uomId: uomId,
+      }
+      if (editFormData.itemGroup.trim() === "rm film") {
+        const ds = editFormData.density.trim()
+        payload.density = ds === "" ? null : Number(ds)
+      } else {
+        payload.density = null
       }
 
       const updatedItem = await updateItem(editItemId, payload)
@@ -324,26 +277,6 @@ export default function Item() {
     }
   }
 
-  const handleCloseModal = () => {
-    setIsAddItemOpen(false)
-    setFormData({
-      itemCode: "",
-      itemName: "",
-      itemGroup: "",
-      partyId: "",
-      uom: "",
-    })
-    setFormErrors({})
-  }
-
-  useEffect(() => {
-    if (isAddItemOpen) {
-      requestAnimationFrame(() => {
-        addFieldRefs.current[0]?.focus()
-      })
-    }
-  }, [isAddItemOpen])
-
   useEffect(() => {
     const fetchItemGroups = async () => {
       try {
@@ -372,10 +305,8 @@ export default function Item() {
 
   const fetchParties = async () => {
     try {
-      const data = await getAllParties()
-      setPartyOptions(
-        data.map(p => ({ value: p.id.toString(), label: p.partyCode }))
-      )
+      const data = await getPartyCustomers()
+      setPartyOptions(data.map((p) => ({ value: p.id.toString(), label: p.partyCode })))
     } catch (err) {
       console.error("Failed to load parties:", err)
     }
@@ -421,6 +352,7 @@ export default function Item() {
       itemGroup: "",
       partyId: "",
       uom: "",
+      density: "",
     })
     setEditErrors({})
   }
@@ -469,6 +401,8 @@ export default function Item() {
             columns={getItemColumns({
               onEdit: handleEditItemOpen,
               onDelete: handleDeleteItem,
+              onOpenVariations: (it) => setVariationsTarget(it),
+              onOpenLedger: (it) => navigate(`/masters/item/${it.id}/ledger`),
               canEdit,
             })}
             data={items}
@@ -484,145 +418,13 @@ export default function Item() {
         </div>
       )}
 
-      {isAddItemOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-2xl">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-              <div>
-                <CardTitle>Add New Item</CardTitle>
-                <CardDescription>
-                  Create a new item with basic details.
-                </CardDescription>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleCloseModal}
-                className="h-8 w-8 p-0"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </CardHeader>
-
-            <form onSubmit={handleSubmit}>
-              <CardContent className="space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="itemCode">Item Code *</Label>
-                    <Input
-                      id="itemCode"
-                      ref={(el) => {
-                        addFieldRefs.current[0] = el
-                      }}
-                      value={formData.itemCode}
-                      onChange={(e) => handleInputChange("itemCode", e.target.value)}
-                      onKeyDown={(e) => handleEnterKey(e, 0)}
-                      placeholder="Enter item code"
-                      className={formErrors.itemCode ? "border-red-500" : ""}
-                    />
-                    {formErrors.itemCode && (
-                      <p className="text-sm text-red-500">{formErrors.itemCode}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="itemName">Item Name</Label>
-                    <Input
-                      id="itemName"
-                      ref={(el) => {
-                        addFieldRefs.current[1] = el
-                      }}
-                      value={formData.itemName}
-                      onChange={(e) => handleInputChange("itemName", e.target.value)}
-                      onKeyDown={(e) => handleEnterKey(e, 1)}
-                      placeholder="Enter item name"
-                      className={formErrors.itemName ? "border-red-500" : ""}
-                    />
-                    {formErrors.itemName && (
-                      <p className="text-sm text-red-500">{formErrors.itemName}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="itemGroup">Item Group *</Label>
-                    <CreatableCombobox
-                      options={itemGroupOptions}
-                      value={formData.itemGroup || null}
-                      onValueChange={(value) =>
-                        handleInputChange("itemGroup", value ?? "")
-                      }
-                      placeholder="Select item group"
-                      searchPlaceholder="Search item group..."
-                      onInputKeyDown={(e) => handleEnterKey(e, 2)}
-                      triggerRef={(el) => {
-                        addFieldRefs.current[2] = el
-                      }}
-                    />
-                    {formErrors.itemGroup && (
-                      <p className="text-sm text-red-500">{formErrors.itemGroup}</p>
-                    )}
-                  </div>
-
-                  {formData.itemGroup === "fg variety" && (
-                    <div className="space-y-2">
-                      <Label htmlFor="partyId">Party</Label>
-                      <CreatableCombobox
-                        options={partyOptions}
-                        value={formData.partyId || null}
-                        onValueChange={(value) =>
-                          handleInputChange("partyId", value ?? "")
-                        }
-                        placeholder="Select party"
-                        searchPlaceholder="Search party..."
-                      />
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <Label htmlFor="uom">Default Unit of Measure *</Label>
-                    <CreatableCombobox
-                      options={uomOptions}
-                      value={formData.uom || null}
-                      onValueChange={(value) =>
-                        handleInputChange("uom", value ?? "")
-                      }
-                      onCreateOption={handleCreateUom}
-                      placeholder="Select unit of measure"
-                      searchPlaceholder="Search unit of measure..."
-                      createLabel="Create a new UOM"
-                      onInputKeyDown={(e) => handleEnterKey(e, 3)}
-                      triggerRef={(el) => {
-                        addFieldRefs.current[3] = el
-                      }}
-                    />
-                    {formErrors.uom && (
-                      <p className="text-sm text-red-500">{formErrors.uom}</p>
-                    )}
-                  </div>
-                </div>
-
-              </CardContent>
-
-              <CardContent className="flex gap-2 mt-6">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleCloseModal}
-                  className="flex-1"
-                  disabled={isSubmitting}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" className="flex-1" disabled={isSubmitting}>
-                  {isSubmitting ? "Saving..." : "Save Item"}
-                </Button>
-              </CardContent>
-            </form>
-          </Card>
-        </div>
-      )}
+      <VariationManagerDialog
+        open={variationsTarget !== null}
+        itemId={variationsTarget?.id ?? null}
+        itemCode={variationsTarget?.itemCode}
+        itemGroup={variationsTarget?.itemGroup}
+        onClose={() => setVariationsTarget(null)}
+      />
 
       {isEditItemOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -696,16 +498,19 @@ export default function Item() {
 
                   {editFormData.itemGroup === "fg variety" && (
                     <div className="space-y-2">
-                      <Label htmlFor="edit-partyId">Party</Label>
+                      <Label htmlFor="edit-partyId">Customer *</Label>
                       <CreatableCombobox
                         options={partyOptions}
                         value={editFormData.partyId || null}
                         onValueChange={(value) =>
                           handleEditInputChange("partyId", value ?? "")
                         }
-                        placeholder="Select party"
-                        searchPlaceholder="Search party..."
+                        placeholder="Select customer"
+                        searchPlaceholder="Search customer..."
                       />
+                      {editErrors.partyId && (
+                        <p className="text-sm text-red-500">{editErrors.partyId}</p>
+                      )}
                     </div>
                   )}
 
@@ -727,6 +532,23 @@ export default function Item() {
                     )}
                   </div>
                 </div>
+
+                {editFormData.itemGroup.trim() === "rm film" && (
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-density">Density</Label>
+                    <Input
+                      id="edit-density"
+                      type="number"
+                      step="0.0001"
+                      value={editFormData.density}
+                      onChange={(e) => handleEditInputChange("density", e.target.value)}
+                      placeholder="Optional (e.g. g/cm³)"
+                    />
+                    {editErrors.density && (
+                      <p className="text-sm text-red-500">{editErrors.density}</p>
+                    )}
+                  </div>
+                )}
 
               </CardContent>
 

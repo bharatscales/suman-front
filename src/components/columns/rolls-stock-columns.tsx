@@ -1,6 +1,7 @@
 import { type ColumnDef } from "@tanstack/react-table"
 import { ColumnHeader } from "@/components/column-header"
 import { Checkbox } from "@/components/ui/checkbox"
+import { formatISODateTimeDisplay, formatISODateToDDMMYYYY } from "@/lib/date-local"
 
 export type RollsStockRow = {
   id: number
@@ -27,8 +28,8 @@ export type RollsStockRow = {
 
 const formatInvoiceDate = (invoiceDate?: string | null) => {
   if (!invoiceDate) return "-"
-  const parsed = new Date(invoiceDate)
-  return Number.isNaN(parsed.getTime()) ? invoiceDate : parsed.toLocaleDateString()
+  const s = formatISODateToDDMMYYYY(invoiceDate)
+  return s || invoiceDate
 }
 
 const issuedAtColumn: ColumnDef<RollsStockRow> = {
@@ -38,9 +39,7 @@ const issuedAtColumn: ColumnDef<RollsStockRow> = {
   ),
   cell: ({ row }) => (
     <div className="text-sm">
-      {row.original.issuedAt
-        ? new Date(row.original.issuedAt).toLocaleString()
-        : "-"}
+      {row.original.issuedAt ? formatISODateTimeDisplay(row.original.issuedAt) || "-" : "-"}
     </div>
   ),
 }

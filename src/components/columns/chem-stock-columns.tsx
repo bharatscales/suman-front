@@ -2,6 +2,7 @@ import { type ColumnDef } from "@tanstack/react-table"
 import { ColumnHeader } from "@/components/column-header"
 import { Checkbox } from "@/components/ui/checkbox"
 import type { ChemStockRow } from "@/lib/chem-stock-api"
+import { formatISODateTimeDisplay, formatISODateToDDMMYYYY } from "@/lib/date-local"
 import { availableQtyChem } from "@/lib/chem-stock-api"
 
 export type { ChemStockRow } from "@/lib/chem-stock-api"
@@ -13,17 +14,15 @@ const issuedAtColumn: ColumnDef<ChemStockRow> = {
   ),
   cell: ({ row }) => (
     <div className="text-sm">
-      {row.original.issuedAt
-        ? new Date(row.original.issuedAt).toLocaleString()
-        : "-"}
+      {row.original.issuedAt ? formatISODateTimeDisplay(row.original.issuedAt) || "-" : "-"}
     </div>
   ),
 }
 
 const formatInvoiceDate = (invoiceDate?: string | null) => {
   if (!invoiceDate) return "-"
-  const parsed = new Date(invoiceDate)
-  return Number.isNaN(parsed.getTime()) ? invoiceDate : parsed.toLocaleDateString()
+  const s = formatISODateToDDMMYYYY(invoiceDate)
+  return s || invoiceDate
 }
 
 export const getChemStockColumns = (options?: {

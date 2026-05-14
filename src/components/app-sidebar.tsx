@@ -14,13 +14,13 @@ import {
   Factory,
   Box,
   BarChart3,
+  ScrollText,
 } from "lucide-react";
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { getCurrentUser } from "@/lib/user-api";
-import { getItemsByGroupForMenu, type MenuItem as ItemMenuItem } from "@/lib/item-api";
 
 import {
   Sidebar,
@@ -33,7 +33,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
@@ -44,6 +43,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import logo from "../assets/logo.svg";
+import { ledgerMenuBlocks, rmReportBlocks } from "@/pages/home/constants";
 
 interface MenuItem {
   title: string;
@@ -62,7 +62,7 @@ const items: MenuItem[] = [
 
 const manufacturingItems: MenuItem[] = [
   {
-    title: "Stock Entry",
+    title: "Purchase",
     icon: Box,
     path: "/manufacturing/stock-entry",
   },
@@ -77,11 +77,6 @@ const manufacturingItems: MenuItem[] = [
     path: "/manufacturing/job-card",
   },
 ];
-
-// Rm Film Stock is rendered as expandable with sub-items from item table (item group: rm film)
-
-
-
 
 const masterItems: MenuItem[] = [
   {
@@ -116,16 +111,9 @@ const masterItems: MenuItem[] = [
   },
 ];
 
-
-const RM_FILM_GROUP = "rm film";
-const RM_INK_GROUP = "ink";
-const RM_ADHESIVE_GROUP = "adhesive";
-const RM_CHEMICAL_GROUP = "chemical";
-
 export function AppSidebar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
   const { logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { setOpenMobile, state, toggleSidebar } = useSidebar();
@@ -137,16 +125,7 @@ export function AppSidebar() {
 
   const [isMastersOpen, setIsMastersOpen] = useState(false);
   const [isReportsOpen, setIsReportsOpen] = useState(false);
-  const [isRmReportsOpen, setIsRmReportsOpen] = useState(false);
-  const [isWipReportsOpen, setIsWipReportsOpen] = useState(false);
-  const [isRmRollsStockOpen, setIsRmRollsStockOpen] = useState(false);
-  const [isRmInkStockOpen, setIsRmInkStockOpen] = useState(false);
-  const [isRmAdhesiveStockOpen, setIsRmAdhesiveStockOpen] = useState(false);
-  const [isRmChemicalStockOpen, setIsRmChemicalStockOpen] = useState(false);
-  const [rmFilmMenuItems, setRmFilmMenuItems] = useState<ItemMenuItem[]>([]);
-  const [rmInkMenuItems, setRmInkMenuItems] = useState<ItemMenuItem[]>([]);
-  const [rmAdhesiveMenuItems, setRmAdhesiveMenuItems] = useState<ItemMenuItem[]>([]);
-  const [rmChemicalMenuItems, setRmChemicalMenuItems] = useState<ItemMenuItem[]>([]);
+  const [isLedgerOpen, setIsLedgerOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   const handleNavigation = (path: string) => {
@@ -157,22 +136,20 @@ export function AppSidebar() {
     return location.pathname === path;
   };
 
-  // Stock department user: can access Item/Party masters, Stock Entry, and all stock reports only; no Work Order / Job Card
+  const isReportsSectionActive = location.pathname.startsWith("/manufacturing/reports");
+  const isLedgerSectionActive = location.pathname.startsWith("/manufacturing/ledger");
   const isStockUser =
     currentUser?.role === "user" &&
     (currentUser?.department?.toLowerCase() === "stock" || currentUser?.department === "Stock");
 
-  // Printing department user: hide Stock Entry and RM stock reports
   const isPrintingUser =
     currentUser?.role === "user" &&
     (currentUser?.department?.toLowerCase() === "printing" || currentUser?.department === "Printing");
 
-  // Floor department user: hide entire Manufacturing menu
   const isFloorUser =
     currentUser?.role === "user" &&
     (currentUser?.department?.toLowerCase() === "floor" || currentUser?.department === "Floor");
 
-  // Inspection department user: only Job Card and Work Order; no Home, Stock Entry, or Reports
   const isInspectUser =
     currentUser?.role === "user" &&
     (currentUser?.department?.toLowerCase() === "inspection" || currentUser?.department === "Inspection");
@@ -185,145 +162,28 @@ export function AppSidebar() {
     setIsReportsOpen(!isReportsOpen);
   };
 
-  const toggleRmReports = () => {
-    setIsRmReportsOpen(!isRmReportsOpen);
-  };
-
-  const toggleWipReports = () => {
-    setIsWipReportsOpen(!isWipReportsOpen);
-  };
-
-  const toggleRmRollsStock = () => {
-    setIsRmRollsStockOpen(!isRmRollsStockOpen);
-  };
-
-  const toggleRmInkStock = () => {
-    setIsRmInkStockOpen(!isRmInkStockOpen);
-  };
-
-  const toggleRmAdhesiveStock = () => {
-    setIsRmAdhesiveStockOpen(!isRmAdhesiveStockOpen);
-  };
-
-  const toggleRmChemicalStock = () => {
-    setIsRmChemicalStockOpen(!isRmChemicalStockOpen);
+  const toggleLedger = () => {
+    setIsLedgerOpen(!isLedgerOpen);
   };
 
   useEffect(() => {
     if (state === "collapsed") {
       setIsMastersOpen(false);
       setIsReportsOpen(false);
-      setIsRmReportsOpen(false);
-      setIsWipReportsOpen(false);
-      setIsRmRollsStockOpen(false);
-      setIsRmInkStockOpen(false);
-      setIsRmAdhesiveStockOpen(false);
-      setIsRmChemicalStockOpen(false);
+      setIsLedgerOpen(false);
     }
   }, [state]);
 
-  // Auto-expand Reports when on a report subpage
   useEffect(() => {
-    if (location.pathname.startsWith("/manufacturing/reports/")) {
+    if (location.pathname.startsWith("/manufacturing/reports")) {
       setIsReportsOpen(true);
-      setIsRmReportsOpen(true);
-      setIsWipReportsOpen(true);
     }
   }, [location.pathname]);
-
-  // Auto-expand Rm Film Stock when on stock report page
   useEffect(() => {
-    if (location.pathname === "/manufacturing/reports/stock") {
-      setIsRmRollsStockOpen(true);
+    if (location.pathname.startsWith("/manufacturing/ledger")) {
+      setIsLedgerOpen(true);
     }
   }, [location.pathname]);
-
-  // Auto-expand Rm Ink Stock when on ink stock report page
-  useEffect(() => {
-    if (location.pathname === "/manufacturing/reports/ink-stock") {
-      setIsRmInkStockOpen(true);
-    }
-  }, [location.pathname]);
-
-  // Auto-expand Rm Adhesive Stock when on adhesive stock report page
-  useEffect(() => {
-    if (location.pathname === "/manufacturing/reports/adhesive-stock") {
-      setIsRmAdhesiveStockOpen(true);
-    }
-  }, [location.pathname]);
-
-  // Auto-expand Rm Chemical Stock when on chemical stock report page
-  useEffect(() => {
-    if (location.pathname === "/manufacturing/reports/chemical-stock") {
-      setIsRmChemicalStockOpen(true);
-    }
-  }, [location.pathname]);
-
-  // Fetch RM film items for Rm Film Stock sub-menu
-  useEffect(() => {
-    const fetchRmFilmItems = async () => {
-      try {
-        const items = await getItemsByGroupForMenu(RM_FILM_GROUP);
-        setRmFilmMenuItems(items);
-      } catch (err) {
-        console.error("Failed to load item codes for Rm Film Stock menu:", err);
-        setRmFilmMenuItems([]);
-      }
-    };
-    if (isReportsOpen) {
-      fetchRmFilmItems();
-    }
-  }, [isReportsOpen]);
-
-  // Fetch RM ink items for Rm Ink Stock sub-menu
-  useEffect(() => {
-    const fetchRmInkItems = async () => {
-      try {
-        const items = await getItemsByGroupForMenu(RM_INK_GROUP);
-        setRmInkMenuItems(items);
-      } catch (err) {
-        console.error("Failed to load item codes for Rm Ink Stock menu:", err);
-        setRmInkMenuItems([]);
-      }
-    };
-    if (isReportsOpen) {
-      fetchRmInkItems();
-    }
-  }, [isReportsOpen]);
-
-  // Fetch RM adhesive items for Rm Adhesive Stock sub-menu
-  useEffect(() => {
-    const fetchRmAdhesiveItems = async () => {
-      try {
-        const items = await getItemsByGroupForMenu(RM_ADHESIVE_GROUP);
-        setRmAdhesiveMenuItems(items);
-      } catch (err) {
-        console.error("Failed to load item codes for Rm Adhesive Stock menu:", err);
-        setRmAdhesiveMenuItems([]);
-      }
-    };
-    if (isReportsOpen) {
-      fetchRmAdhesiveItems();
-    }
-  }, [isReportsOpen]);
-
-  // Fetch RM chemical items for Rm Chemical Stock sub-menu
-  useEffect(() => {
-    const fetchRmChemicalItems = async () => {
-      try {
-        const items = await getItemsByGroupForMenu(RM_CHEMICAL_GROUP);
-        setRmChemicalMenuItems(items);
-      } catch (err) {
-        console.error("Failed to load item codes for Rm Chemical Stock menu:", err);
-        setRmChemicalMenuItems([]);
-      }
-    };
-    if (isReportsOpen) {
-      fetchRmChemicalItems();
-    }
-  }, [isReportsOpen]);
-
-  // Fetch current user info
   useEffect(() => {
     const fetchCurrentUser = async () => {
       try {
@@ -335,7 +195,6 @@ export function AppSidebar() {
         });
       } catch (error) {
         console.error("Error fetching current user:", error);
-        // Fallback to basic info if API fails - default to user role for security
         setCurrentUser({
           username: "User",
           role: "user",
@@ -348,7 +207,8 @@ export function AppSidebar() {
     fetchCurrentUser();
   }, []);
 
-  // Show loading state while determining user role
+  const showReportsShortcut = !isPrintingUser && !isInspectUser;
+
   if (isLoading) {
     return (
       <Sidebar
@@ -374,8 +234,7 @@ export function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
-          
-          {/* Close button for mobile devices */}
+
           <div className="md:hidden absolute top-4 right-4">
             <Button
               variant="ghost"
@@ -418,8 +277,7 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-        
-        {/* Close button for mobile devices */}
+
         <div className="md:hidden absolute top-4 right-4">
           <Button
             variant="ghost"
@@ -437,13 +295,10 @@ export function AppSidebar() {
           <SidebarGroupLabel>Application</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {/* Filter items based on user role - hide admin-only items for non-admin users */}
-              {/* Inspection department: no Home (main screen is Work Order) */}
               {items
-                .filter(item => {
+                .filter((item) => {
                   if (isInspectUser && item.path === "/home") return false;
-                  // Hide admin-only items for non-admin users
-                  if (item.adminOnly && currentUser?.role !== 'admin' && currentUser?.role !== 'superuser') {
+                  if (item.adminOnly && currentUser?.role !== "admin" && currentUser?.role !== "superuser") {
                     return false;
                   }
                   return true;
@@ -463,7 +318,6 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* Separator */}
         <div className="px-4 py-2">
           <div className="h-px bg-gray-200 dark:bg-gray-700"></div>
         </div>
@@ -475,15 +329,12 @@ export function AppSidebar() {
             <SidebarMenu>
               {manufacturingItems
                 .filter((item) => {
-                  // Stock user: only Stock Entry; hide Work Order and Job Card
                   if (isStockUser) {
-                    return item.title === "Stock Entry";
+                    return item.title === "Purchase";
                   }
-                  // Printing user: hide Stock Entry
-                  if (isPrintingUser && item.title === "Stock Entry") {
+                  if (isPrintingUser && item.title === "Purchase") {
                     return false;
                   }
-                  // Inspection user: only Work Order and Job Card
                   if (isInspectUser) {
                     return item.title === "Work Order" || item.title === "Job Card";
                   }
@@ -500,365 +351,95 @@ export function AppSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
               ))}
-              {!isPrintingUser && !isInspectUser && (
-              <>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  onClick={toggleReports}
-                  className="w-full justify-between"
-                >
-                  <div className="flex items-center">
-                    <BarChart3 className="h-4 w-4 mr-2" />
-                    <span>Reports</span>
-                  </div>
-                  {isReportsOpen ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  )}
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              {isReportsOpen && (
-                <div className="ml-4 space-y-1">
+              {showReportsShortcut && (
+                <>
                   <SidebarMenuItem>
                     <SidebarMenuButton
-                      onClick={toggleRmReports}
-                      className="w-full justify-between pl-6"
+                      onClick={toggleReports}
+                      className="w-full justify-between"
+                      isActive={isReportsSectionActive}
                     >
                       <div className="flex items-center">
                         <BarChart3 className="h-4 w-4 mr-2" />
-                        <span>RM Reports</span>
+                        <span>Reports</span>
                       </div>
-                      {isRmReportsOpen ? (
-                        <ChevronDown className="h-4 w-4" />
+                      {isReportsOpen ? (
+                        <ChevronDown className="h-4 w-4 shrink-0" />
                       ) : (
-                        <ChevronRight className="h-4 w-4" />
+                        <ChevronRight className="h-4 w-4 shrink-0" />
                       )}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                  {isRmReportsOpen && (
-                    <div className="ml-2 space-y-1">
-                      {!isPrintingUser && (
-                        <>
+
+                  {isReportsOpen && (
+                    <>
                       <SidebarMenuItem>
                         <SidebarMenuButton
-                          onClick={toggleRmRollsStock}
-                          className="w-full justify-between pl-8"
-                        >
-                          <span>Rm Film Stock</span>
-                          {isRmRollsStockOpen ? (
-                            <ChevronDown className="h-4 w-4" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" />
-                          )}
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      {isRmRollsStockOpen && (
-                        <div className="ml-4 space-y-1">
-                          <SidebarMenuItem key="stock-all">
-                            <SidebarMenuButton
-                              isActive={
-                                location.pathname === "/manufacturing/reports/stock" &&
-                                !searchParams.get("itemCode")
-                              }
-                              onClick={() => handleNavigation("/manufacturing/reports/stock")}
-                              className="w-full pl-10"
-                            >
-                              <span>All</span>
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-                          {rmFilmMenuItems.map((item) => {
-                            const itemPath = `/manufacturing/reports/stock?itemCode=${encodeURIComponent(item.item_code)}`;
-                            const isItemActive =
-                              location.pathname === "/manufacturing/reports/stock" &&
-                              searchParams.get("itemCode") === item.item_code;
-                            return (
-                              <SidebarMenuItem key={item.id}>
-                                <SidebarMenuButton
-                                  isActive={isItemActive}
-                                  onClick={() => handleNavigation(itemPath)}
-                                  className="w-full pl-10"
-                                >
-                                  <span>{item.item_code}</span>
-                                </SidebarMenuButton>
-                              </SidebarMenuItem>
-                            );
-                          })}
-                        </div>
-                      )}
-                        </>
-                      )}
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          isActive={location.pathname === "/manufacturing/reports/roll-issues"}
-                          onClick={() => handleNavigation("/manufacturing/reports/roll-issues")}
                           className="w-full pl-8"
+                          isActive={location.pathname === "/manufacturing/reports"}
+                          onClick={() => handleNavigation("/manufacturing/reports")}
                         >
-                          <span>Rm Film Issued</span>
+                          <span className="text-muted-foreground">Overview</span>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
-                      <SidebarSeparator className="my-2" />
-                      {!isPrintingUser && (
-                        <>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          onClick={toggleRmInkStock}
-                          className="w-full justify-between pl-8"
-                        >
-                          <span>Rm Ink Stock</span>
-                          {isRmInkStockOpen ? (
-                            <ChevronDown className="h-4 w-4" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" />
-                          )}
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      {isRmInkStockOpen && (
-                        <div className="ml-4 space-y-1">
-                          <SidebarMenuItem key="ink-stock-all">
-                            <SidebarMenuButton
-                              isActive={
-                                location.pathname === "/manufacturing/reports/ink-stock" &&
-                                !searchParams.get("itemCode")
-                              }
-                              onClick={() => handleNavigation("/manufacturing/reports/ink-stock")}
-                              className="w-full pl-10"
-                            >
-                              <span>All</span>
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-                          {rmInkMenuItems.map((item) => {
-                            const itemPath = `/manufacturing/reports/ink-stock?itemCode=${encodeURIComponent(item.item_code)}`;
-                            const isItemActive =
-                              location.pathname === "/manufacturing/reports/ink-stock" &&
-                              searchParams.get("itemCode") === item.item_code;
-                            return (
-                              <SidebarMenuItem key={item.id}>
-                                <SidebarMenuButton
-                                  isActive={isItemActive}
-                                  onClick={() => handleNavigation(itemPath)}
-                                  className="w-full pl-10"
-                                >
-                                  <span>{item.item_code}</span>
-                                </SidebarMenuButton>
-                              </SidebarMenuItem>
-                            );
-                          })}
-                        </div>
-                      )}
-                        </>
-                      )}
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          isActive={location.pathname === "/manufacturing/reports/ink-issues"}
-                          onClick={() => handleNavigation("/manufacturing/reports/ink-issues")}
-                          className="w-full pl-8"
-                        >
-                          <span>Rm Ink Issued</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarSeparator className="my-2" />
-                      {!isPrintingUser && (
-                        <>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          onClick={toggleRmAdhesiveStock}
-                          className="w-full justify-between pl-8"
-                        >
-                          <span>Rm Adhesive Stock</span>
-                          {isRmAdhesiveStockOpen ? (
-                            <ChevronDown className="h-4 w-4" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" />
-                          )}
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      {isRmAdhesiveStockOpen && (
-                        <div className="ml-4 space-y-1">
-                          <SidebarMenuItem key="adhesive-stock-all">
-                            <SidebarMenuButton
-                              isActive={
-                                location.pathname === "/manufacturing/reports/adhesive-stock" &&
-                                !searchParams.get("itemCode")
-                              }
-                              onClick={() => handleNavigation("/manufacturing/reports/adhesive-stock")}
-                              className="w-full pl-10"
-                            >
-                              <span>All</span>
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-                          {rmAdhesiveMenuItems.map((item) => {
-                            const itemPath = `/manufacturing/reports/adhesive-stock?itemCode=${encodeURIComponent(item.item_code)}`;
-                            const isItemActive =
-                              location.pathname === "/manufacturing/reports/adhesive-stock" &&
-                              searchParams.get("itemCode") === item.item_code;
-                            return (
-                              <SidebarMenuItem key={item.id}>
-                                <SidebarMenuButton
-                                  isActive={isItemActive}
-                                  onClick={() => handleNavigation(itemPath)}
-                                  className="w-full pl-10"
-                                >
-                                  <span>{item.item_code}</span>
-                                </SidebarMenuButton>
-                              </SidebarMenuItem>
-                            );
-                          })}
-                        </div>
-                      )}
-                        </>
-                      )}
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          isActive={location.pathname === "/manufacturing/reports/adhesive-issues"}
-                          onClick={() => handleNavigation("/manufacturing/reports/adhesive-issues")}
-                          className="w-full pl-8"
-                        >
-                          <span>Rm Adhesive Issued</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarSeparator className="my-2" />
-                      {!isPrintingUser && (
-                        <>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          onClick={toggleRmChemicalStock}
-                          className="w-full justify-between pl-8"
-                        >
-                          <span>Rm Chemical Stock</span>
-                          {isRmChemicalStockOpen ? (
-                            <ChevronDown className="h-4 w-4" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" />
-                          )}
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      {isRmChemicalStockOpen && (
-                        <div className="ml-4 space-y-1">
-                          <SidebarMenuItem key="chemical-stock-all">
-                            <SidebarMenuButton
-                              isActive={
-                                location.pathname === "/manufacturing/reports/chemical-stock" &&
-                                !searchParams.get("itemCode")
-                              }
-                              onClick={() => handleNavigation("/manufacturing/reports/chemical-stock")}
-                              className="w-full pl-10"
-                            >
-                              <span>All</span>
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-                          {rmChemicalMenuItems.map((item) => {
-                            const itemPath = `/manufacturing/reports/chemical-stock?itemCode=${encodeURIComponent(item.item_code)}`;
-                            const isItemActive =
-                              location.pathname === "/manufacturing/reports/chemical-stock" &&
-                              searchParams.get("itemCode") === item.item_code;
-                            return (
-                              <SidebarMenuItem key={item.id}>
-                                <SidebarMenuButton
-                                  isActive={isItemActive}
-                                  onClick={() => handleNavigation(itemPath)}
-                                  className="w-full pl-10"
-                                >
-                                  <span>{item.item_code}</span>
-                                </SidebarMenuButton>
-                              </SidebarMenuItem>
-                            );
-                          })}
-                        </div>
-                      )}
-                        </>
-                      )}
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          isActive={location.pathname === "/manufacturing/reports/chemical-issues"}
-                          onClick={() => handleNavigation("/manufacturing/reports/chemical-issues")}
-                          className="w-full pl-8"
-                        >
-                          <span>Rm Chemical Issued</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    </div>
+                      {rmReportBlocks.map((r) => (
+                        <SidebarMenuItem key={r.path}>
+                          <SidebarMenuButton
+                            className="w-full pl-8"
+                            isActive={isActive(r.path)}
+                            onClick={() => handleNavigation(r.path)}
+                          >
+                            <span>{r.label}</span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </>
                   )}
+
                   <SidebarMenuItem>
                     <SidebarMenuButton
-                      onClick={toggleWipReports}
-                      className="w-full justify-between pl-6"
+                      onClick={toggleLedger}
+                      className="w-full justify-between"
+                      isActive={isLedgerSectionActive}
                     >
                       <div className="flex items-center">
-                        <BarChart3 className="h-4 w-4 mr-2" />
-                        <span>WIP Reports</span>
+                        <ScrollText className="h-4 w-4 mr-2" />
+                        <span>Ledger</span>
                       </div>
-                      {isWipReportsOpen ? (
-                        <ChevronDown className="h-4 w-4" />
+                      {isLedgerOpen ? (
+                        <ChevronDown className="h-4 w-4 shrink-0" />
                       ) : (
-                        <ChevronRight className="h-4 w-4" />
+                        <ChevronRight className="h-4 w-4 shrink-0" />
                       )}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                  {isWipReportsOpen && (
-                    <div className="ml-2 space-y-1">
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          isActive={location.pathname === "/manufacturing/reports/wip-all"}
-                          onClick={() => handleNavigation("/manufacturing/reports/wip-all")}
-                          className="w-full pl-8"
-                        >
-                          <span>ALL</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          isActive={location.pathname === "/manufacturing/reports/wip-printing"}
-                          onClick={() => handleNavigation("/manufacturing/reports/wip-printing")}
-                          className="w-full pl-8"
-                        >
-                          <span>WIP Printing</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          isActive={location.pathname === "/manufacturing/reports/wip-inspection"}
-                          onClick={() => handleNavigation("/manufacturing/reports/wip-inspection")}
-                          className="w-full pl-8"
-                        >
-                          <span>WIP Inspection</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          isActive={location.pathname === "/manufacturing/reports/wip-ecl"}
-                          onClick={() => handleNavigation("/manufacturing/reports/wip-ecl")}
-                          className="w-full pl-8"
-                        >
-                          <span>WIP ECL</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                      <SidebarMenuItem>
-                        <SidebarMenuButton
-                          isActive={location.pathname === "/manufacturing/reports/wip-lamination"}
-                          onClick={() => handleNavigation("/manufacturing/reports/wip-lamination")}
-                          className="w-full pl-8"
-                        >
-                          <span>WIP Lamination</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    </div>
+
+                  {isLedgerOpen && (
+                    <>
+                      {ledgerMenuBlocks.map((r) => (
+                        <SidebarMenuItem key={r.path}>
+                          <SidebarMenuButton
+                            className="w-full pl-8"
+                            isActive={isActive(r.path)}
+                            onClick={() => handleNavigation(r.path)}
+                          >
+                            <span>{r.label}</span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      ))}
+                    </>
                   )}
-                </div>
-              )}
-              </>
+                </>
               )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
         )}
 
-        {/* Separator */}
         <div className="px-4 py-2">
           <div className="h-px bg-gray-200 dark:bg-gray-700"></div>
         </div>
-        {/* Masters Section - Admin/superuser: full list; Stock user: Item and Party only */}
-        {(currentUser?.role === 'admin' || currentUser?.role === 'superuser' || isStockUser) && (
+        {(currentUser?.role === "admin" || currentUser?.role === "superuser" || isStockUser) && (
         <SidebarGroup>
           <SidebarGroupLabel>Masters</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -879,21 +460,18 @@ export function AppSidebar() {
                   )}
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              
+
               {isMastersOpen && (
                 <div className="ml-4 space-y-1">
                   {masterItems
-                    .filter(item => {
-                      // Stock user: only Item and Party master
+                    .filter((item) => {
                       if (isStockUser) {
-                        return item.title === 'Item' || item.title === 'Party';
+                        return item.title === "Item" || item.title === "Party";
                       }
-                      // Hide Users and Templates for admin users - only show for superuser
-                      if (currentUser?.role === 'admin' && (item.title === 'Users' || item.title === 'Templates')) {
+                      if (currentUser?.role === "admin" && (item.title === "Users" || item.title === "Templates")) {
                         return false;
                       }
-                      // Hide Users for regular users
-                      if (currentUser?.role === 'user' && item.title === 'Users') {
+                      if (currentUser?.role === "user" && item.title === "Users") {
                         return false;
                       }
                       return true;
@@ -915,9 +493,6 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         )}
-
-
-        {/* Scanner Management - Admin Only */}
 
       </SidebarContent>
 

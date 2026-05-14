@@ -9,6 +9,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { formatISODateTimeDisplay } from "@/lib/date-local"
 
 export type JobCardMaster = {
   id: number
@@ -238,7 +239,7 @@ export const getJobCardColumns = ({
       const startedAt = row.getValue("startedAt") as string | null
       return (
         <div className="text-sm text-gray-600 dark:text-gray-400">
-          {startedAt ? new Date(startedAt).toLocaleString() : <span className="text-gray-400">-</span>}
+          {startedAt ? formatISODateTimeDisplay(startedAt) || "-" : <span className="text-gray-400">-</span>}
         </div>
       )
     },
@@ -252,7 +253,7 @@ export const getJobCardColumns = ({
       const finishedAt = row.getValue("finishedAt") as string | null
       return (
         <div className="text-sm text-gray-600 dark:text-gray-400">
-          {finishedAt ? new Date(finishedAt).toLocaleString() : <span className="text-gray-400">-</span>}
+          {finishedAt ? formatISODateTimeDisplay(finishedAt) || "-" : <span className="text-gray-400">-</span>}
         </div>
       )
     },

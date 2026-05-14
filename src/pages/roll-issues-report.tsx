@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { formatLocalDateDDMMYYYY } from "@/lib/date-local"
 
 const RESTORE_CONFIRM_TEXT = "restore"
 const PAGE_SIZE = 100
@@ -112,7 +113,7 @@ export default function RollIssuesReport() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      a.download = `Rm-Film-Issued-Summary-${new Date().toISOString().slice(0, 10)}.xlsx`
+      a.download = `Rm-Film-Issued-Summary-${formatLocalDateDDMMYYYY(new Date())}.xlsx`
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)

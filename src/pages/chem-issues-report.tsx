@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { formatLocalDateDDMMYYYY } from "@/lib/date-local"
 
 const RESTORE_CONFIRM_TEXT = "restore"
 
@@ -94,7 +95,7 @@ export function ChemIssuesReport({ group }: Props) {
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      a.download = `Rm-${label}-Issued-Summary-${new Date().toISOString().slice(0, 10)}.xlsx`
+      a.download = `Rm-${label}-Issued-Summary-${formatLocalDateDDMMYYYY(new Date())}.xlsx`
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)

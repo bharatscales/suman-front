@@ -1,5 +1,5 @@
 import { type ColumnDef } from "@tanstack/react-table"
-import { MoreVertical, Edit, Trash2 } from "lucide-react"
+import { MoreVertical, Edit, Trash2, Layers, ScrollText } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ColumnHeader } from "@/components/column-header"
 import {
@@ -19,18 +19,23 @@ export type Item = {
   partyCode?: string | null
   partyName?: string | null
   uom: string
+  density?: number | null
 }
 
 type ItemColumnHandlers = {
   onEdit: (item: Item) => void
   onDelete: (item: Item) => void
-  /** When false, actions column (Edit/Delete) is hidden. Default true. Use for read-only (e.g. Stock user). */
+  onOpenVariations?: (item: Item) => void
+  onOpenLedger?: (item: Item) => void
+  /** When false, edit/delete are hidden. Default true. Variations + Ledger remain visible. */
   canEdit?: boolean
 }
 
 export const getItemColumns = ({
   onEdit,
   onDelete,
+  onOpenVariations,
+  onOpenLedger,
   canEdit = true,
 }: ItemColumnHandlers): ColumnDef<Item>[] => [
   {
@@ -75,37 +80,48 @@ export const getItemColumns = ({
       <ColumnHeader title="UOM" column={column} placeholder="Filter UOM..." />
     ),
   },
-  ...(canEdit
-    ? [
-        {
-          id: "actions",
-          cell: ({ row }: { row: { original: Item } }) => {
-            const item = row.original
-
-            return (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">Open menu</span>
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => onEdit(item)}>
-                    <Edit className="mr-2 h-4 w-4" />
-                    Edit item
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="text-red-600" onClick={() => onDelete(item)}>
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Delete item
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )
-          },
-        },
-      ]
-    : []),
+  {
+    id: "actions",
+    cell: ({ row }: { row: { original: Item } }) => {
+      const item = row.original
+      return (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="h-8 w-8 p-0">
+              <span className="sr-only">Open menu</span>
+              <MoreVertical className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+            {onOpenVariations && (
+              <DropdownMenuItem onClick={() => onOpenVariations(item)}>
+                <Layers className="mr-2 h-4 w-4" />
+                Variations & stock
+              </DropdownMenuItem>
+            )}
+            {onOpenLedger && (
+              <DropdownMenuItem onClick={() => onOpenLedger(item)}>
+                <ScrollText className="mr-2 h-4 w-4" />
+                Item ledger
+              </DropdownMenuItem>
+            )}
+            {canEdit && (
+              <>
+                <DropdownMenuItem onClick={() => onEdit(item)}>
+                  <Edit className="mr-2 h-4 w-4" />
+                  Edit item
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-red-600" onClick={() => onDelete(item)}>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete item
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    },
+  },
 ]
 

@@ -1,9 +1,15 @@
 import Layout from "./pages/layout";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { LoginRoute } from "./components/LoginRoute";
+
+/** Plan alias path `/item/:id/ledger` -> canonical masters ledger URL. */
+function ItemLedgerRedirect() {
+  const { itemId } = useParams();
+  return <Navigate to={`/masters/item/${itemId}/ledger`} replace />;
+}
 
 function App() {
   return (
@@ -27,6 +33,21 @@ function App() {
             <Route path="/masters/item" element={
               <ProtectedRoute requiredRole="admin" allowStockDepartment>
                 <Layout />
+              </ProtectedRoute>
+            } />
+            <Route path="/masters/item/new" element={
+              <ProtectedRoute requiredRole="admin" allowStockDepartment>
+                <Layout />
+              </ProtectedRoute>
+            } />
+            <Route path="/masters/item/:itemId/ledger" element={
+              <ProtectedRoute>
+                <Layout />
+              </ProtectedRoute>
+            } />
+            <Route path="/item/:itemId/ledger" element={
+              <ProtectedRoute>
+                <ItemLedgerRedirect />
               </ProtectedRoute>
             } />
             <Route path="/masters/party" element={
@@ -160,6 +181,11 @@ function App() {
               </ProtectedRoute>
             } />
             <Route path="/manufacturing/reports/wip-lamination" element={
+              <ProtectedRoute>
+                <Layout />
+              </ProtectedRoute>
+            } />
+            <Route path="/manufacturing/ledger/rm-film" element={
               <ProtectedRoute>
                 <Layout />
               </ProtectedRoute>

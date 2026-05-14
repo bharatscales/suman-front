@@ -2,6 +2,7 @@ import { type ColumnDef } from "@tanstack/react-table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ColumnHeader } from "@/components/column-header";
 import { ColumnHeaderSelect } from "@/components/column-header-select";
+import { formatISODateToDDMMYYYY } from "@/lib/date-local";
 
 export type Requisition = {
   id: number;
@@ -62,7 +63,7 @@ export const requisitionColumns: ColumnDef<Requisition>[] = [
     header: ({ column }) => <ColumnHeader title="DATE" column={column} placeholder="Filter date..." />,
     cell: ({ row }) => {
       const date = row.getValue("date_field") as string;
-      return <span>{new Date(date).toLocaleDateString()}</span>;
+      return <span>{formatISODateToDDMMYYYY(date as string) || date || "-"}</span>;
     },
   },
   {

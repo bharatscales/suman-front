@@ -93,7 +93,7 @@ export function StockVoucherFormDialog({
     if (!formData.vendorId.trim()) errors.vendorId = "Vendor is required"
     if (!formData.invoiceNo.trim()) errors.invoiceNo = "Invoice number is required"
     if (!formData.invoiceDate.trim()) errors.invoiceDate = "Invoice date is required"
-    if (!formData.stockType.trim()) errors.stockType = "Stock type is required"
+    if (!formData.stockType.trim()) errors.stockType = "Purchase type is required"
     setFormErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -121,8 +121,8 @@ export function StockVoucherFormDialog({
         onOpenChange(false)
       })
       .catch((err) => {
-        console.error("Error saving stock voucher:", err)
-        setFormErrors({ invoiceNo: "Failed to save voucher. Please try again." })
+        console.error("Error saving purchase:", err)
+        setFormErrors({ invoiceNo: "Failed to save purchase. Please try again." })
       })
       .finally(() => setIsSubmitting(false))
   }
@@ -139,9 +139,9 @@ export function StockVoucherFormDialog({
       <Card className="w-full max-w-2xl">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
           <div>
-            <CardTitle>{mode === "edit" ? "Edit Stock Voucher" : "Add Stock Voucher"}</CardTitle>
+            <CardTitle>{mode === "edit" ? "Edit purchase" : "New purchase"}</CardTitle>
             <CardDescription>
-              {mode === "edit" ? "Update stock voucher entry." : "Create a new stock voucher entry."}
+              {mode === "edit" ? "Update this purchase header." : "Record a new supplier purchase."}
             </CardDescription>
           </div>
           <Button variant="ghost" size="sm" onClick={handleClose} className="h-8 w-8 p-0">
@@ -203,7 +203,7 @@ export function StockVoucherFormDialog({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="stockType">Stock Type *</Label>
+                <Label htmlFor="stockType">Purchase type *</Label>
                 <Select
                   value={formData.stockType ? formData.stockType : undefined}
                   onValueChange={(value) => handleInputChange("stockType", value || "")}
@@ -216,7 +216,7 @@ export function StockVoucherFormDialog({
                     onKeyDown={(e) => handleEnterKey(e, 3)}
                     className={`w-full ${formErrors.stockType ? "border-red-500" : ""}`}
                   >
-                    <SelectValue placeholder="Select stock type" />
+                    <SelectValue placeholder="Select purchase type" />
                   </SelectTrigger>
                   <SelectContent>
                     {STOCK_TYPE_OPTIONS.map((option) => (
@@ -236,7 +236,7 @@ export function StockVoucherFormDialog({
               Cancel
             </Button>
             <Button type="submit" className="flex-1" disabled={isSubmitting}>
-              {mode === "edit" ? "Update Voucher" : "Create Voucher"}
+              {mode === "edit" ? "Save changes" : "Create purchase"}
             </Button>
           </CardFooter>
         </form>

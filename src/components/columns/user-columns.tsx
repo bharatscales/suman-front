@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Badge } from "@/components/ui/badge"
+import { formatISODateTimeDisplay } from "@/lib/date-local"
 
 // Backend User model structure
 export interface User {
@@ -171,14 +172,11 @@ export const getUserColumns = ({
     header: ({ column }) => (
       <ColumnHeader title="CREATED" column={column} placeholder="Filter created date..." />
     ),
-    cell: ({ row }) => {
-      const date = new Date(row.getValue("created_at"))
-      return (
-        <div className="text-sm text-gray-600 dark:text-gray-400">
-          {date.toLocaleDateString()}
-        </div>
-      )
-    },
+    cell: ({ row }) => (
+      <div className="text-sm text-gray-600 dark:text-gray-400">
+        {formatISODateTimeDisplay(row.getValue("created_at") as string) || "-"}
+      </div>
+    ),
   },
   {
     id: "actions",

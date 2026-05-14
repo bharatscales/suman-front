@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { formatLocalDateDDMMYYYY } from "@/lib/date-local"
 
 export default function InkStockReport() {
   const [searchParams] = useSearchParams()
@@ -154,7 +155,7 @@ export default function InkStockReport() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      a.download = `Rm-Ink-Stock-ItemWise-${new Date().toISOString().slice(0, 10)}.xlsx`
+      a.download = `Rm-Ink-Stock-ItemWise-${formatLocalDateDDMMYYYY(new Date())}.xlsx`
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
@@ -174,7 +175,7 @@ export default function InkStockReport() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      const dateStr = new Date().toISOString().slice(0, 10)
+      const dateStr = formatLocalDateDDMMYYYY(new Date())
       a.download =
         itemCodeFilter != null && itemCodeFilter.trim() !== ""
           ? `${itemCodeFilter.trim()}_summary_${dateStr}.xlsx`
@@ -308,7 +309,7 @@ export default function InkStockReport() {
               Issue RM Ink Stock
             </DialogTitle>
             <DialogDescription className="text-gray-700 dark:text-gray-200">
-              Enter the quantity to issue for each selected stock entry. You can issue partial quantities; the
+              Enter the quantity to issue for each selected purchase line. You can issue partial quantities; the
               remaining balance will stay in stock.
             </DialogDescription>
           </DialogHeader>

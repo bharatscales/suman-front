@@ -54,7 +54,7 @@ export default function StockEntry() {
       setPartyLabel(v ? `${v.party_code} — ${v.party_name}` : `Party #${partyId}`)
       setStockVouchers(vouchersData)
     } catch (err: unknown) {
-      console.error("Error loading stock entry party page:", err)
+      console.error("Error loading purchase party page:", err)
       setError("Failed to load data. Please try again.")
     } finally {
       setIsLoading(false)
@@ -71,7 +71,7 @@ export default function StockEntry() {
   }
 
   const handleDeleteVoucher = (voucher: StockVoucher) => {
-    if (!window.confirm(`Delete stock voucher #${voucher.id}? This cannot be undone.`)) {
+    if (!window.confirm(`Delete purchase #${voucher.id}? This cannot be undone.`)) {
       return
     }
     deleteStockVoucher(voucher.id)
@@ -80,8 +80,8 @@ export default function StockEntry() {
         setError(null)
       })
       .catch((err) => {
-        console.error("Error deleting stock voucher:", err)
-        setError("Failed to delete stock voucher. Please try again.")
+        console.error("Error deleting purchase:", err)
+        setError("Failed to delete purchase. Please try again.")
       })
   }
 
@@ -110,7 +110,7 @@ export default function StockEntry() {
       <div className="px-6 pt-2 pb-6">
         <p className="text-red-600 dark:text-red-400">Missing or invalid party.</p>
         <Button asChild variant="link" className="mt-2 p-0 h-auto">
-          <Link to="/manufacturing/stock-entry">Back to Stock Entry</Link>
+          <Link to="/manufacturing/stock-entry">Back to Purchase</Link>
         </Button>
       </div>
     )
@@ -121,15 +121,15 @@ export default function StockEntry() {
       <div className="mb-6">
         <nav className="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-400 mb-4">
           <Link to="/manufacturing/stock-entry" className="hover:text-gray-900 dark:hover:text-gray-100">
-            Stock Entry
+            Purchase
           </Link>
           <ChevronRight className="h-4 w-4 shrink-0" />
           <span className="text-gray-900 dark:text-gray-100">{partyLabel || `Party #${partyId}`}</span>
         </nav>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-lg sm:text-xl font-bold">Stock vouchers</h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">Vouchers for this party.</p>
+            <h1 className="text-lg sm:text-xl font-bold">Purchases</h1>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">Purchase invoices for this party.</p>
           </div>
           <div className="flex items-center space-x-2">
             <Button onClick={handleRefresh} variant="outline" size="sm">
@@ -138,7 +138,7 @@ export default function StockEntry() {
             </Button>
             <Button onClick={() => setIsAddVoucherOpen(true)} size="sm">
               <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Add Stock Voucher</span>
+              <span className="hidden sm:inline">Add purchase</span>
             </Button>
           </div>
         </div>
@@ -148,13 +148,13 @@ export default function StockEntry() {
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mx-auto mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">Loading stock vouchers...</p>
+            <p className="text-gray-600 dark:text-gray-400">Loading purchases...</p>
           </div>
         </div>
       ) : error ? (
         <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-6">
           <div className="text-center">
-            <h3 className="text-lg font-semibold text-red-800 dark:text-red-200 mb-2">Error Loading Stock Vouchers</h3>
+            <h3 className="text-lg font-semibold text-red-800 dark:text-red-200 mb-2">Error loading purchases</h3>
             <p className="text-red-600 dark:text-red-300 mb-4">{error}</p>
             <Button onClick={handleRefresh} variant="outline">
               <RefreshCw className="mr-2 h-4 w-4" />
@@ -176,7 +176,7 @@ export default function StockEntry() {
               } else if (voucher.stockType === "ink/adhesive/chemical") {
                 navigate(`/manufacturing/stock-entry/${voucher.id}/chem`)
               } else {
-                alert(`Stock type "${voucher.stockType}" is not yet supported.`)
+                alert(`Purchase type "${voucher.stockType}" is not yet supported.`)
               }
             }}
           />
@@ -186,7 +186,7 @@ export default function StockEntry() {
       {stockVouchers.length === 0 && !isLoading && !error && (
         <div className="text-center py-8">
           <p className="text-gray-500 dark:text-gray-400">
-            No stock vouchers for this party. Create one to get started.
+            No purchases for this party. Create one to get started.
           </p>
         </div>
       )}

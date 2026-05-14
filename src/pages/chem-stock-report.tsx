@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { formatLocalDateDDMMYYYY } from "@/lib/date-local"
 
 type Props = { group: ChemItemGroup }
 
@@ -155,7 +156,7 @@ export function ChemStockReport({ group }: Props) {
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      a.download = "Rm-" + label + "-Stock-ItemWise-" + new Date().toISOString().slice(0, 10) + ".xlsx"
+      a.download = "Rm-" + label + "-Stock-ItemWise-" + formatLocalDateDDMMYYYY(new Date()) + ".xlsx"
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
@@ -174,7 +175,7 @@ export function ChemStockReport({ group }: Props) {
       const blob = await exportChemStockSummaryXlsx(itemCodeFilter, group, false)
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
-      const dateStr = new Date().toISOString().slice(0, 10)
+      const dateStr = formatLocalDateDDMMYYYY(new Date())
       a.download =
         itemCodeFilter != null && itemCodeFilter.trim() !== ""
           ? itemCodeFilter.trim() + "_summary_" + dateStr + ".xlsx"
@@ -303,7 +304,7 @@ export function ChemStockReport({ group }: Props) {
               Issue Rm {label} Stock
             </DialogTitle>
             <DialogDescription className="text-gray-700 dark:text-gray-200">
-              Enter the quantity to issue for each selected {label.toLowerCase()} stock entry. You can issue partial
+              Enter the quantity to issue for each selected {label.toLowerCase()} purchase line. You can issue partial
               quantities; the remaining balance will stay in stock.
             </DialogDescription>
           </DialogHeader>

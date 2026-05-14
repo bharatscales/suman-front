@@ -13,6 +13,7 @@ import { getAllJobCards, scanRoll, mapJobCard, getCurrentRoll, type CurrentRoll 
 import { getAllRollsStock } from "@/lib/rolls-stock-api"
 import { getRollsStockColumns, type RollsStockRow } from "@/components/columns/rolls-stock-columns"
 import type { WorkOrderMaster } from "@/components/columns/work-order-columns"
+import { formatISODateTimeDisplay } from "@/lib/date-local"
 
 type JobCard = {
   id: number
@@ -66,21 +67,8 @@ const getPriorityColor = (priority?: string | null) => {
   }
 }
 
-const formatDate = (dateString?: string | null) => {
-  if (!dateString) return "-"
-  try {
-    const date = new Date(dateString)
-    return date.toLocaleString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-  } catch {
-    return dateString
-  }
-}
+const formatDate = (dateString?: string | null) =>
+  dateString ? formatISODateTimeDisplay(dateString) || "-" : "-"
 
 export default function WorkOrderDetail() {
   const { id } = useParams<{ id: string }>()
